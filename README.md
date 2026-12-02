@@ -71,7 +71,7 @@ All traffic stays on `127.0.0.1`.
 2. Copy your own game folder into `games\3.6\`, so that `games\3.6\Game\Binaries\Win64\Game.exe` exists.
 3. Double-click `Snowpeak.bat`.
 
-The first run sets everything up from your own files (about a minute): it installs two Python packages
+The first run sets everything up from your own files (a few minutes the first time): it installs two Python packages
 (`cryptography`, `mitmproxy`), reads what it needs from your own `Game.exe`, makes a linked run copy in `work\` (no extra
 disk space; your game folder is never changed), extracts the tables and builds the mod files. After that, each start
 shows a small launcher window, asks Windows once for administrator rights (for a temporary hosts-file entry, removed
@@ -104,10 +104,10 @@ running. `python server/tools/setup_game.py [--game <folder>] [--force]` runs th
 * [x] Quests with daily and weekly resets
 * [x] Archive and collection entries
 * [x] Dorm
-* [✓] Event minigames and modes (built, being tested)
-* [✓] Weekly boss challenge and challenge tower keep rotating, with bosses picked at random each week
-* [✓] Returning-player event, new-player limited character
-* [✓] Dialogue and voice lines from earlier versions (optional, from your own older copies)
+* [x] Event minigames and modes (built, being tested)
+* [x] Weekly boss challenge and challenge tower keep rotating, with bosses picked at random each week (built, being tested)
+* [x] Returning-player event, new-player limited character (built, being tested)
+* [x] Dialogue and voice lines from earlier versions, optional, from your own older copies (built, being tested)
 * [ ] Mail (reading works; new mails are not sent yet)
 * [ ] LAN co-op
 
@@ -122,6 +122,8 @@ All of these are built on your PC from the versions you downloaded yourself; not
 - **Earlier dialogue:** with `games\3.5\` in place (see "Versions you need"), lines that were changed in the final
   version are put back from it at the next start.
 - **Earlier voices:** with `games\1.4\` in place, pick **Voices** in the launcher window (new, original or mixed).
+- **The oldest events (experimental):** with the full 1.4 build in `games\1.4\`, events 1-4 are rebuilt from it once,
+  at the next start (a few minutes), and can then be picked in the launcher.
 - **Your own save:** `Save-My-Account.bat` keeps a copy of your own account data, with your consent, while the
   official service is still running. It explains what it does and asks before anything happens. Use at your own risk.
 
