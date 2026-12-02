@@ -1,0 +1,3 @@
+# 1.4 files Snowpeak's original-voices option reads (about 0.75 GB; file names only). Download them with your own
+# Steam account: DepotDownloader -app <app> -depot <depot> -manifest <1.4 manifest, see README> -filelist docs/v14_voice_filelist.txt -dir games/1.4
+regex:Game[/\\]Content[/\\]Paks[/\\].*Wwise.*\.pak$

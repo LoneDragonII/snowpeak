@@ -1,0 +1,42 @@
+# Allowlist: ignore everything, then re-include only our own code and docs.
+# NEVER add game files, extracted data, keys, captures, account saves or tool binaries.
+*
+!*/
+
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/CREDITS.md
+!/Play-Offline.bat
+!/Stop-Offline.bat
+!/Snowpeak.bat
+!/Save-My-Account.bat
+!/VERSION
+!/games/README.md
+!/art/README.md
+!/art/*.jpg
+!/art/*.jpeg
+!/art/*.png
+!/art/*.gif
+!/art/*.bmp
+!/art/*.webp
+!/art/*.mp4
+!/docs/v35_restore_filelist.txt
+!/docs/v14_voice_filelist.txt
+
+!/server/*.py
+!/server/*.ps1
+!/server/snowpeak/*.py
+!/server/tools/*.py
+!/server/tests/*.py
+!/server/tests/*.ps1
+!/research/tools/*.py
+!/research/tools/*.ps1
+
+# never, even if matched above
+/server/data/
+**/__pycache__/
+/reference/
+/CLAUDE.md
+/docs/plan-*.md

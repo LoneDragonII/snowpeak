@@ -1,0 +1,19 @@
+# 3.5 files Snowpeak's dialogue restore reads (file names only; download them with your own Steam account:
+# DepotDownloader -app <app> -depot <depot> -manifest <3.5 manifest, see README> -filelist docs/v35_restore_filelist.txt -dir games/3.5)
+Game/Content/Paks/PAK_Game_Blueprints_0-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Blueprints_10-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Blueprints_12-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Blueprints_14-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Blueprints_17-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Blueprints_19-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Blueprints_20-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Game_Settings_0-WindowsNoEditor.pak
+Game/Content/Paks/PAK_Starter_Game_UI_2-WindowsNoEditor.pak
+Game/Content/Paks/Patch_NonUFS-WindowsNoEditor_10_P.pak
+Game/Content/Paks/Patch_NonUFS-WindowsNoEditor_2_P.pak
+Game/Content/Paks/Patch_NonUFS-WindowsNoEditor_3_P.pak
+Game/Content/Paks/Patch_NonUFS-WindowsNoEditor_7_P.pak
+Game/Content/Paks/Patch_NonUFS-WindowsNoEditor_9_P.pak
+Game/Content/Paks/Patch_UFS-WindowsNoEditor_10_P.pak
+Game/Content/Paks/Patch_UFS-WindowsNoEditor_3_P.pak
+Game/Content/Paks/Patch_UFS-WindowsNoEditor_9_P.pak

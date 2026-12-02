@@ -1,0 +1,174 @@
+# Snowpeak
+
+**Snowpeak** is a local server emulator for a certain anime third-person shooter, written for preservation and
+research. The unmodified PC client of the game's final version connects to a server running on your own PC, so the
+game can be played fully offline.
+
+## Scam warning
+
+Snowpeak is free and open source. It sells nothing and asks for no money or donations. If anyone charged you for it,
+that was a scam.
+
+## Bring your own game
+
+This repository contains only our own code, documentation and the community memes in `art\` used as splash pictures.
+It has no game files, binaries, extracted assets, data tables, scripts, keys or account data, and we will not share
+any. You get the game versions below yourself, from your own game library, and Snowpeak builds everything it needs from
+them on your own PC: the run copy, the tables and every mod pak.
+
+## Versions you need
+
+All three are PC builds of the same Steam depot. Only the first is required; the other two unlock the optional extras.
+
+| Folder in Snowpeak | Version | Build date | Needed for |
+|---|---|---|---|
+| `games\3.6\` | 3.6 (final) | the last update | everything (required) |
+| `games\3.5\` | 3.5 | 2026-02-28 | earlier dialogue and scenes |
+| `games\1.4\` | 1.4 | 2023-12-19 | original voices, the oldest events |
+
+- **3.6:** your normal installed copy is this version. Copy the whole folder into `games\3.6\` (Steam: Manage →
+  Browse local files). All versions live side by side in `games\`; your account and settings stay in `server\data\`,
+  so nothing else ever has to be moved.
+- **3.5 and 1.4:** download them yourself with [DepotDownloader](https://github.com/SteamRE/DepotDownloader) and your
+  own Steam account. `<app>` and `<depot>` are your game's Steam app ID and its main content depot, and `<manifest>`
+  is that depot's manifest from the build date above (all three are listed on the game's SteamDB page). Either the
+  full build:
+
+  `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -dir games/3.5`
+
+  or only the files Snowpeak reads (about 0.7 GB each), with the file lists in `docs\`:
+
+  `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -filelist docs/v35_restore_filelist.txt -dir games/3.5`
+
+  `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -filelist docs/v14_voice_filelist.txt -dir games/1.4`
+
+  The oldest events (experimental) need the full 1.4 build, not only the voice files.
+
+  Whatever you add, Snowpeak builds what it needs from it the next time you start it; the launcher shows which
+  versions it found and what is missing without them.
+
+Snowpeak never changes these folders; it only reads them.
+
+## Overview
+
+- `server/gameserver.py`: game server (TCP, port 5200), the protocol codec and the RPC handlers
+- `server/sdk_addon.py`: answers the client's HTTPS calls locally (server list, login, notices)
+- `server/tools/`: first-run setup, table converter, builders for the optional mod paks, the launcher window
+- `server/tests/`: tests (always run on temporary copies of the data)
+- `research/tools/`: archive reader and setup helpers
+
+All traffic stays on `127.0.0.1`.
+
+## Requirements
+
+- Windows 10 or 11
+- [Python 3.11+](https://www.python.org/downloads/) (tick "Add python.exe to PATH")
+- Your own installed copy of the game (final PC version)
+
+## Running
+
+1. Clone or download this repository.
+2. Copy your own game folder into `games\3.6\`, so that `games\3.6\Game\Binaries\Win64\Game.exe` exists.
+3. Double-click `Snowpeak.bat`.
+
+The first run sets everything up from your own files (about a minute): it installs two Python packages
+(`cryptography`, `mitmproxy`), reads what it needs from your own `Game.exe`, makes a linked run copy in `work\` (no extra
+disk space; your game folder is never changed), extracts the tables and builds the mod files. After that, each start
+shows a small launcher window, asks Windows once for administrator rights (for a temporary hosts-file entry, removed
+when you close the game) and starts the game. Log in as guest or with a local account: nothing is sent anywhere.
+
+`Play-Offline.bat` starts the same thing with a console window; `Stop-Offline.bat` cleans up if something was left
+running. `python server/tools/setup_game.py [--game <folder>] [--force]` runs the setup steps one by one.
+
+## Safety
+
+- Snowpeak never connects to any official service. The run copy in `work\` carries a small mod that points every
+  server-list address at a name that cannot exist on the internet.
+- Windows Firewall rules block the run copy's `Game.exe` from the internet (your normal install is not affected). To
+  remove them, as administrator: `Get-NetFirewallRule -DisplayName 'Snowpeak*' | Remove-NetFirewallRule`.
+- Snowpeak refuses to start while another copy of the game is running.
+- No DLL injection and no patched binaries: the client runs unmodified, and every change is a separate mod pak built
+  on your PC from your own files.
+
+## Feature list
+
+* [x] Login, local accounts, several saves side by side
+* [x] Lobby, profile page, lobby character and outfits
+* [x] Story, daily and event stages with rewards and stamina
+* [x] Characters, weapons and support gear: levels, breakthroughs and upgrades
+* [x] Inventory, item boxes, synthesis and recycling
+* [x] Shops and the in-game mall (every outfit obtainable with currency earned by playing)
+* [x] Wardrobe and outfit scenes
+* [x] Pick-your-own recruitment banners
+* [x] Past events selectable at launch
+* [x] Quests with daily and weekly resets
+* [x] Archive and collection entries
+* [x] Dorm
+* [✓] Event minigames and modes (built, being tested)
+* [✓] Weekly boss challenge and challenge tower keep rotating, with bosses picked at random each week
+* [✓] Returning-player event, new-player limited character
+* [✓] Dialogue and voice lines from earlier versions (optional, from your own older copies)
+* [ ] Mail (reading works; new mails are not sent yet)
+* [ ] LAN co-op
+
+Community testing and pull requests are welcome: please include the server log of the run
+(`server\logs\<time>\gameserver.log`) when you report a problem, and run `python server/tests/run_all.py <your account
+file>` before opening a pull request.
+
+## Optional extras
+
+All of these are built on your PC from the versions you downloaded yourself; nothing is shipped.
+
+- **Earlier dialogue:** with `games\3.5\` in place (see "Versions you need"), lines that were changed in the final
+  version are put back from it at the next start.
+- **Earlier voices:** with `games\1.4\` in place, pick **Voices** in the launcher window (new, original or mixed).
+- **Your own save:** `Save-My-Account.bat` keeps a copy of your own account data, with your consent, while the
+  official service is still running. It explains what it does and asks before anything happens. Use at your own risk.
+
+Each extra adds its own `Patch_Snowpeak_*` file in
+`work\v36_run\Game\Content\Paks\mods`; delete that file to undo it.
+
+## Settings (`server/config.json`, optional)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `money_daily_login` | 60 | mall currency on the first login of each day |
+| `money_first_clear` | 30 | extra mall currency for a stage's first clear |
+| `money_per_clear` | 5 | mall currency per stage clear |
+| `gold_daily_login` | 480 | recruitment currency on the first login of each day |
+| `gold_first_clear` | 160 | extra recruitment currency for a stage's first clear |
+| `gold_per_clear` | 80 | recruitment currency per stage clear |
+| `update_check` | ask | `never` stops the update question at start |
+| `dev_grants_enabled` | false | allows `server/tools/dev_grant.py` (testing only) |
+
+## Updates
+
+At each start, `Snowpeak.bat` asks whether to check this repository's releases for a newer Snowpeak. Only Snowpeak's own
+files are replaced; your game, saves and settings are left alone, and nothing about you or your game is sent.
+
+## Credits
+
+See `CREDITS.md`.
+
+## License
+
+This repository is licensed under the [MIT License](LICENSE).
+
+## Notes on use
+
+This software is intended for research, preservation and testing in a local environment. It is not intended for
+unauthorized access to, interference with, or commercial use of any official service.
+
+## Legal disclaimer
+
+Snowpeak was developed for educational, research and preservation purposes and is not affiliated with or endorsed by
+the game's developer or publisher.
+
+- All trademarks, copyrights and other intellectual property related to the original game belong to their respective
+  owners.
+- This repository does not include any copyrighted game assets, binaries or master data.
+- Use this software at your own risk. The authors assume no responsibility for any damages or legal consequences
+  resulting from its use.
+
+If you are a rights holder and have concerns about this software, please open an issue and we will respond promptly,
+including changing or removing anything you ask.
