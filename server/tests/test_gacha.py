@@ -132,5 +132,10 @@ check(int(acc.find_stack(5, 21, 1, 5)['Count']) == t0 + 2 and acc.get_attr(1, 5)
 from snowpeak import gacha as G
 recs = [json.loads(x) for x in G.records(acc, 'GACHA_1000')]
 check(len(recs) >= 11 and all(set(x) == {'nTime', 'nId', 'nOrder', 'tbGDPL'} and x['nId'] == 1000 for x in recs), f'pull history kept for banner 1000 ({len(recs)} entries)')
+try:
+    acc.encode_login(); acc.encode_reconnect(); ok = True
+except Exception as e:
+    ok = repr(e)
+check(ok is True, f'login and reconnect still encode with a pull history in the save ({ok})')
 print('FAILED' if fails else 'ALL PASSED (gacha)', fails)
 sys.exit(1 if fails else 0)

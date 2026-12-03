@@ -2,7 +2,8 @@
 
 An account file (data/accounts/<pid>.json) holds the decoded RspLogin message (schema pb.RSP_LOGIN):
 {"login": {...RspLogin..., "Data": {...Player...}}}. It is re-encoded on every login, so whatever the
-handlers change is what the client gets next time. Writes are atomic (temp file + replace).
+handlers change is what the client gets next time. Server-only Player keys (e.g. GachaRecords, the recruitment
+history) are kept in the file but left out of the login message (wire_player). Writes are atomic (temp file + replace).
 """
 import json, os, time, uuid
 from . import clock, names, pb
@@ -12,6 +13,8 @@ def pack_gdpl(g, d, p, l):
 
 def unpack_gdpl(t):
     return (t & 0xffff, (t >> 16) & 0xffff, (t >> 32) & 0xffff, t >> 48)
+
+PLAYER_SCHEMA = next(s[2] for s in pb.RSP_LOGIN.values() if s[0] == 'Data')
 
 def attr_key(gid, sid):
     return gid << 16 | sid
@@ -65,6 +68,10 @@ class Account:
         os.replace(tmp, self.path)
 
     # ---------- login ----------
+    def wire_player(self):
+        known = {s[0] for s in PLAYER_SCHEMA.values()} | {'_unknown'}
+        return {k: v for k, v in self.p.items() if k in known}
+
     def encode_login(self, global_attrs=None):
         now = clock.now()
         self.login['SessionId'] = str(uuid.uuid4())
@@ -73,13 +80,13 @@ class Account:
         self.p['LastLoginTime'] = now
         if global_attrs:
             self.login.setdefault('GlobalAttrs', {}).update(global_attrs)
-        return pb.encode(self.login, pb.RSP_LOGIN)
+        return pb.encode(dict(self.login, Data=self.wire_player()), pb.RSP_LOGIN)
 
     def encode_reconnect(self):
         now = clock.now()
         self.login['SessionId'] = str(uuid.uuid4())
         self.p['LastLoginTime'] = now
-        msg = {'SessionId': self.login['SessionId'], 'Data': self.p, 'TimeZone': clock.ZONE_HOURS, 'Timestamp': now}
+        msg = {'SessionId': self.login['SessionId'], 'Data': self.wire_player(), 'TimeZone': clock.ZONE_HOURS, 'Timestamp': now}
         if self.login.get('WorldChannel') is not None:
             msg['WorldChannel'] = self.login['WorldChannel']
         return pb.encode(msg, pb.RSP_RECONNECT)

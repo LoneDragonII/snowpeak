@@ -10,7 +10,7 @@
 # Never touched: your games, the run copy and everything built from your game files, saves, logs and settings
 # ($Keep). A developer checkout (any other git remote) is never updated.
 # server\config.json "update_check": "auto" (default: install new releases by themselves, then show what changed),
-# "ask" (ask first) or "never". When no update was found, the next look is a day later (server\data\update.json).
+# "ask" (ask first) or "never". It looks at every start (a few seconds at most when offline).
 param([string]$Root = (Split-Path $PSScriptRoot), [string]$TestZip = '', [string]$TestTag = '', [string]$TestNotes = '')
 # -TestZip/-TestTag (tests only): install that zip as release <tag> without asking and without going online
 $ErrorActionPreference = 'Stop'
@@ -21,7 +21,6 @@ $Keep = @('games', 'game', 'game_v14', 'game_v35', 'work', 'research', 'DepotDow
           'server\data', 'server\logs', 'server\config.json')
 $Data = Join-Path $Root 'server\data'
 $Manifest = Join-Path $Data 'update_files.txt'
-$StateFile = Join-Path $Data 'update.json'
 
 function Ask($text, $icon = 'Question') {
     if ($TestZip) { return $true }
@@ -29,7 +28,6 @@ function Ask($text, $icon = 'Question') {
 }
 function Say($text) { if (-not $TestZip) { [void][Windows.Forms.MessageBox]::Show($text, $Title) } else { Write-Output $text } }
 function Test-Kept($relp) { [bool]($Keep | Where-Object { $relp -eq $_ -or $relp.StartsWith($_ + '\') }) }
-function Save-State($h) { try { New-Item -ItemType Directory -Force $Data | Out-Null; $h | ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding UTF8 } catch {} }
 
 $mode = 'auto'
 try {
@@ -49,17 +47,10 @@ if (Test-Path (Join-Path $Root '.git')) {
 $current = '0.0.0'
 try { $current = (Get-Content (Join-Path $Root 'VERSION') -Raw).Trim() } catch {}
 
-if (-not $TestZip) {
-    try {
-        $st = Get-Content $StateFile -Raw | ConvertFrom-Json
-        if ($st.version -eq $current -and ([datetime]::UtcNow - [datetime]$st.checked).TotalHours -lt 24) { return $false }
-    } catch {}
-}
-
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     if ($TestZip) { $rel = [pscustomobject]@{ tag_name = $TestTag; body = $TestNotes; zipball_url = '' } } else {
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'Snowpeak' } -TimeoutSec 8 }
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'Snowpeak' } -TimeoutSec 5 }
 } catch {
     return $false
 }
@@ -68,7 +59,6 @@ $latest = ($rel.tag_name -replace '^v', '').Trim()
 $newer = $false
 try { $newer = [version]$latest -gt [version]$current } catch { $newer = $latest -and $latest -ne $current }
 if (-not $newer) {
-    if (-not $TestZip) { Save-State @{ version = $current; checked = [datetime]::UtcNow.ToString('o') } }
     return $false
 }
 
@@ -131,7 +121,6 @@ try {
     }
     New-Item -ItemType Directory -Force $Data | Out-Null
     Set-Content -LiteralPath $Manifest -Value $files -Encoding UTF8
-    Save-State @{ version = $latest; checked = [datetime]::UtcNow.ToString('o') }
     Say "Snowpeak updated to $latest ($($files.Count) files$(if ($removed.Count) { ", $($removed.Count) old ones removed" })).`n`n$notes`n`nIt will start again now."
     return $true
 } catch {

@@ -145,7 +145,7 @@ Each extra adds its own `Patch_Snowpeak_*` file in
 
 ## Updates
 
-Snowpeak updates itself: at start (at most once a day) it looks at this repository's latest release and, when there
+Snowpeak updates itself: at every start it looks at this repository's latest release and, when there
 is a newer one, installs it and shows what changed, so there is no need to download or clone it again. Only
 Snowpeak's own files are replaced (a git clone is updated with `git pull`); your games, saves, settings and everything
 built from your game files are left alone, and if an update can't finish, every file is put back as it was. Nothing

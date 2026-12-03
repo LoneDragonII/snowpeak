@@ -211,7 +211,7 @@ try {
         Log 'dry run: everything works, not launching the game'
     } else {
         $env:ALL_PROXY = "socks5h://127.0.0.1:$ProxyPort"; $env:HTTPS_PROXY = $env:ALL_PROXY; $env:HTTP_PROXY = $env:ALL_PROXY
-        $g = Start-Process $exe -ArgumentList '-FeatureLevelES31', "-channelid=$($SnowpeakNames.channel)", "-userdir=`"$UserDir`"" -WorkingDirectory (Split-Path $exe) -PassThru
+        $g = Start-Process $exe -ArgumentList '-FeatureLevelES31', "-channelid=$($SnowpeakNames.channel)", $(if ($UserDir -match '\s') { "-userdir=`"$UserDir`"" } else { "-userdir=$UserDir" }) -WorkingDirectory (Split-Path $exe) -PassThru
         Remove-Item Env:ALL_PROXY, Env:HTTPS_PROXY, Env:HTTP_PROXY
         $procs += $g
         Log "game started (pid $($g.Id)). Close the game window when done; everything else stops automatically."
