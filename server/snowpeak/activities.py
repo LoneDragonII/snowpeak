@@ -10,7 +10,8 @@ Sign-ins: activity/sign/signday (30-day "daily", reply DaySign) and activity/sig
 ShortSign); the client shows a day as claimed when claimed >= day, so a claim gives day claimed+1.
 Activity quests (Class activity_quest: Normal/Daily/Weekly activity quests, group 7) are claimed by nQuestId or
 Activity_QuickQuestAward; diy_ssr (choose one of CustomData[2] by nIndex) and free_items (CustomData[1]) once each
-(DIY 1). Other kinds get an empty Activity_UpdateActiveWidget.
+(DIY 1); monthcard_reward (CustomData[1]) once while the monthly card is active. The 30-day sign-in also pays the
+monthly card's daily reward while the card is active (rewards.monthcard_daily). Other kinds get an empty Activity_UpdateActiveWidget.
 """
 import time
 from . import clock, gamedata, rewards
@@ -87,6 +88,8 @@ def get_award(ctx, a):
         for r in table[day]:
             if len(r) >= 5 and rewards.grant(ctx, r[:4], r[4]):
                 got.append(list(r[:5]))
+        if kind == 'day' and rewards.monthcard_active(ctx):
+            got += rewards.monthcard_daily(ctx)
         _set(ctx, aid, POS_CLAIMED, day)
         _set(ctx, aid, POS_TODAY, 2)
         _set(ctx, aid, POS_LASTDAY, _today())
@@ -102,6 +105,8 @@ def get_award(ctx, a):
     if row.get('Class') == 'diy_ssr' and len(data) > 1:
         idx = int(a.get('nIndex') or 0)
         pick = data[1][idx - 1] if 0 < idx <= len(data[1]) else None
+    elif row.get('Class') == 'monthcard_reward' and data and rewards.monthcard_active(ctx):
+        pick = data[0]
     elif row.get('Class') == 'free_items' and data:
         pick = data[0]
     if not pick or len(pick) < 5:

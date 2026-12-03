@@ -151,7 +151,7 @@ try {
     Log "hosts file: $($SnowpeakSdkHosts -join ', ') -> 127.0.0.1 (removed again at cleanup)"
 
     $env:SNOWPEAK_GS_PORT = "$Port"
-    $gs = Start-Process $py -ArgumentList (Join-Path $PSScriptRoot 'gameserver.py'), '--host', '127.0.0.1', '--port', $Port `
+    $gs = Start-Process $py -ArgumentList "`"$(Join-Path $PSScriptRoot 'gameserver.py')`"", '--host', '127.0.0.1', '--port', $Port `
           -WorkingDirectory $PSScriptRoot -RedirectStandardOutput (Join-Path $logDir 'gameserver.log') `
           -RedirectStandardError (Join-Path $logDir 'gameserver.err.log') -WindowStyle Hidden -PassThru
     $procs += $gs
@@ -161,7 +161,7 @@ try {
         $modes += @('--mode', "reverse:https://${h}:$sp@$sp")
     }
     $sdk = Start-Process $mitm -ArgumentList (@('--listen-host', '127.0.0.1') + $modes + @('--set', 'connection_strategy=lazy',
-           '--set', 'ssl_insecure=true', '-s', (Join-Path $PSScriptRoot 'sdk_addon.py'))) `
+           '--set', 'ssl_insecure=true', '-s', "`"$(Join-Path $PSScriptRoot 'sdk_addon.py')`"")) `
            -RedirectStandardOutput (Join-Path $logDir 'responder.log') -RedirectStandardError (Join-Path $logDir 'responder.err.log') `
            -WindowStyle Hidden -PassThru
     $procs += $sdk
@@ -211,7 +211,7 @@ try {
         Log 'dry run: everything works, not launching the game'
     } else {
         $env:ALL_PROXY = "socks5h://127.0.0.1:$ProxyPort"; $env:HTTPS_PROXY = $env:ALL_PROXY; $env:HTTP_PROXY = $env:ALL_PROXY
-        $g = Start-Process $exe -ArgumentList '-FeatureLevelES31', "-channelid=$($SnowpeakNames.channel)", "-userdir=$UserDir" -WorkingDirectory (Split-Path $exe) -PassThru
+        $g = Start-Process $exe -ArgumentList '-FeatureLevelES31', "-channelid=$($SnowpeakNames.channel)", "-userdir=`"$UserDir`"" -WorkingDirectory (Split-Path $exe) -PassThru
         Remove-Item Env:ALL_PROXY, Env:HTTPS_PROXY, Env:HTTP_PROXY
         $procs += $g
         Log "game started (pid $($g.Id)). Close the game window when done; everything else stops automatically."

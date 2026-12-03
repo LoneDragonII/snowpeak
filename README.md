@@ -140,13 +140,16 @@ Each extra adds its own `Patch_Snowpeak_*` file in
 | `gold_daily_login` | 480 | recruitment currency on the first login of each day |
 | `gold_first_clear` | 160 | extra recruitment currency for a stage's first clear |
 | `gold_per_clear` | 80 | recruitment currency per stage clear |
-| `update_check` | ask | `never` stops the update question at start |
+| `update_check` | auto | `auto` installs new Snowpeak releases at start, `ask` asks first, `never` turns updates off |
 | `dev_grants_enabled` | false | allows `server/tools/dev_grant.py` (testing only) |
 
 ## Updates
 
-At each start, `Snowpeak.bat` asks whether to check this repository's releases for a newer Snowpeak. Only Snowpeak's own
-files are replaced; your game, saves and settings are left alone, and nothing about you or your game is sent.
+Snowpeak updates itself: at start (at most once a day) it looks at this repository's latest release and, when there
+is a newer one, installs it and shows what changed, so there is no need to download or clone it again. Only
+Snowpeak's own files are replaced (a git clone is updated with `git pull`); your games, saves, settings and everything
+built from your game files are left alone, and if an update can't finish, every file is put back as it was. Nothing
+about you or your game is sent. Set `update_check` in `server/config.json` to `ask` or `never` to change this.
 
 ## Credits
 

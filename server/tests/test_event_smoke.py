@@ -97,6 +97,16 @@ for eid in wanted:
         checked.append(f'{k}={str(r)[:40]}')
         if isinstance(r, dict) and (r.get('bOpen') is False or r == {}):
             problems.append(f'{k} {v}: {api} says closed ({r})')
+    ob = run(acc, problems, 'OnlineBoss_CheckOpenAct', {})
+    if isinstance(ob, dict) and ob.get('bOpen'):
+        first, claimed = ob['tbLevel'][0][0], acc.get_attr(120, 2) & 2
+        run(acc, problems, 'OnlineBoss_EnterLevel', {'nID': first, 'nTeamID': 1})
+        run(acc, problems, 'Chapter_DealLevelSettlement', {'sCmd': 'OnlineBoss_LevelSettlement',
+            'tbParam': {'nID': first, 'nAllDamage': 10 ** 9, 'bSuccess': True}})
+        aw = run(acc, problems, 'OnlineBoss_DamageAward', {'tbIdList': [1]})
+        checked.append(f"OnlineBoss={ob.get('nId')} levels {len(ob['tbLevel'])} award {aw}")
+        if not claimed and not (aw or {}).get('tbAwardList'):
+            problems.append(f'OnlineBoss {ob.get("nId")}: no damage award after a full-damage clear ({aw})')
     d = run(acc, problems, 'DefendLogic_CheckOpenAct', {})
     if d is not None and (d.get('bOpen') or d.get('nId') or d.get('nActId')):
         run(acc, problems, 'DefendLogic_SelectDiff', {'nDiffId': 1})

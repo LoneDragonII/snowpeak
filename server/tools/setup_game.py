@@ -99,6 +99,8 @@ def main():
     if not os.path.exists(exe_path) and os.path.exists(os.path.join(RUN, 'Game', 'Binaries', 'Win64', 'Game.exe')) \
             and not os.path.exists(game):
         game, exe_path, paks = RUN, os.path.join(RUN, 'Game', 'Binaries', 'Win64', 'Game.exe'), os.path.join(RUN, 'Game', 'Content', 'Paks')
+    if os.path.exists(exe_path) and game != RUN and not os.path.isdir(os.path.join(game, 'Engine', 'Content')):
+        sys.exit(f'ERROR {game} has Game but no Engine folder: copy the WHOLE game folder (Engine, Game and the files next to them)')
     if not os.path.exists(exe_path):
         sys.exit(f'ERROR no game found: copy your game folder (the one with Game\\ and Engine\\ inside) to {game}')
     exe_id = f'{os.path.getsize(exe_path)}'
@@ -139,11 +141,11 @@ def main():
     from snowpeak import names
     if not os.path.exists(names.PATH) or a.force:
         names.derive(game)
-        print('  the game's host names read from Game.exe and the server-list table (data/names.json)', flush=True)
+        print("  the game's host names read from Game.exe and the server-list table (data/names.json)", flush=True)
 
     # 3. run copy (hard links)
     step(3, 'making the run copy (hard links, no extra space)')
-    if os.path.abspath(game) != os.path.abspath(RUN) and not os.path.exists(os.path.join(RUN, 'Game', 'Binaries', 'Win64', 'Game.exe')):
+    if os.path.abspath(game) != os.path.abspath(RUN):
         n = 0
         for root, dirs, files in os.walk(game):
             rel = os.path.relpath(root, game)
@@ -158,7 +160,9 @@ def main():
                     except OSError:
                         shutil.copy2(src, dst)        # different drive: plain copy
                     n += 1
-        print(f'  {n} files linked into {RUN}', flush=True)
+        print(f'  {n} files linked into {RUN}' if n else '  run copy complete', flush=True)
+    if not os.path.isdir(os.path.join(RUN, 'Engine', 'Content')):
+        sys.exit(f'ERROR the run copy has no Engine folder: copy the WHOLE game folder (Engine, Game and the files next to them) to {game}')
 
     # 4. extract tables + scripts
     step(4, 'extracting the game tables and scripts')

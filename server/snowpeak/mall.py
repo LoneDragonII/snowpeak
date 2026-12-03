@@ -5,6 +5,7 @@ A price is [moneyType, amount]. moneyType 100 is real money (currency packs); of
 those are refused. Everything else, including all outfits (Type 5, priced in Money = money type 1), is bought
 with in-game currency and can therefore be earned by playing.
 Purchase counts: attribute group 26 (IBLogic.BuyGroupId) [goodsId].
+The monthly card (goods Type 2) is opened at once: its box gives the card (rewards.py, monthly card) and its Gold.
 IBLogic_ShoppingCart [cmd, ...] buys each cart entry the same way (price column 2, else 1) and replies the list of
 {nGoodsId, tbGoods} bought.
 """
@@ -14,6 +15,20 @@ from .handlers import rpc
 BUY_GROUP = 26
 RED_GROUP = 113      # IBLogic.RedGroupId: 1 once the player has seen an outfit's "new" marker
 MONEY_RMB = 100
+TYPE_MONTH = 2
+
+def _open_now(ctx, g, n):
+    tpl = gamedata.by_id_gdpl('item/templates/suplies').get(tuple(g)) or {}
+    rows = [r for r in gamedata.table('item/box') if r.get('Index') == tpl.get('Param1')] if tpl.get('LuaType') == 'itembox' else []
+    if not rows:
+        rewards.grant(ctx, g, n)
+        return [[*g, n]]
+    got = []
+    for r in rows:
+        x = r.get('GDPLN') or []
+        if r.get('ObtainType') == 'Fix' and len(x) >= 5 and rewards.grant(ctx, x[:4], int(x[4]) * n):
+            got.append([*x[:4], int(x[4]) * n])
+    return got
 
 def _ib_goods(goods_id):
     return next((g for g in gamedata.table('purchase/ibgoods_oversea') if g.get('GoodsId') == goods_id), None)
@@ -50,7 +65,9 @@ def ib_buy(ctx, a):
         acc.set_attr(rewards.CURRENCY_GROUP, sid, have - cost); ctx.sync.attr(rewards.CURRENCY_GROUP, sid, have - cost)
     item = g.get('Item') or []
     got = []
-    if len(item) >= 5:
+    if len(item) >= 5 and int(g.get('Type') or 0) == TYPE_MONTH:
+        got = _open_now(ctx, item[:4], item[4] * count)
+    elif len(item) >= 5:
         rewards.grant(ctx, item[:4], item[4] * count)
         got.append([*item[:4], item[4] * count])
     acc.set_attr(BUY_GROUP, gid, bought + count); ctx.sync.attr(BUY_GROUP, gid, bought + count)

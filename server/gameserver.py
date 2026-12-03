@@ -23,7 +23,7 @@ usage: python gameserver.py [--host 127.0.0.1] [--port 5200] [--import <blob.bin
 import argparse, asyncio, base64, glob, json, os, struct, time, zlib
 from snowpeak import pb
 from snowpeak import names
-from snowpeak import battlepass, config, daily, events, features, gacha, identity, items, profiles, quests, riki, shops, starter
+from snowpeak import battlepass, bosspvp, onlineboss, config, daily, events, features, gacha, identity, items, profiles, quests, riki, shops, starter
 from snowpeak.account import Account, Sync, new_login
 from snowpeak.handlers import HANDLERS
 
@@ -32,7 +32,7 @@ DATA = os.environ.get('SNOWPEAK_DATA', os.path.join(HERE, 'data'))
 HDR = 39
 MAGIC = b'\x01\x1f'
 OP_NAMES = {0: 'Heartbeat', 1: 'ReqLogin', 3: 'ReqReconnect', 7: 'ReqCallGS', 9: 'ReqUseItem', 11: 'ReqReadMail',
-            13: 'ReqMailAttachment', 15: 'ReqDelMail', 25: 'ReqRecord', 39: 'ReqPlayerRecommend',
+            13: 'ReqMailAttachment', 15: 'ReqDelMail', 25: 'ReqRecord', 51: 'ReqRankList', 53: 'ReqRank', 39: 'ReqPlayerRecommend',
             321: 'ReqChangeWorldChannel'}
 OP_RSP_CALLGS, OP_NTF_SYNC, OP_NTF_LINEUP, OP_NTF_SCRIPT = 8, 1004, 1005, 1010
 
@@ -356,6 +356,17 @@ class Server:
             return []
         if op in (11, 13, 15) and conn.account:
             return self.mail(conn, op, body)
+        if op in (51, 53) and conn.account:              # ReqRankList / ReqRank: offline the player ranks alone
+            name = pb.decode(body, {1: ('n', 's', None)}).get('n', '')
+            score = (bosspvp.rank_score(conn.account) if name.startswith('BossChallenge_Rank') else
+                     onlineboss.rank_score(conn.account) if name.startswith('OnlineBossCoop_Rank') else 0)
+            pid = str(conn.account.p.get('Pid', ''))
+            if op == 51:
+                item = {1: ('MemberName', 's', None), 2: ('Score', 'u', None), 3: ('Info', 's', None)}
+                rows = [{'MemberName': pid, 'Score': score, 'Info': '0'}] if score else []
+                return [frame(52, pb.encode({'RankName': name, 'List': rows}, {1: ('RankName', 's', None), 2: ('List', 'rm', item)}))]
+            info = {'Score': score, 'Rank': 1 if score else 0, 'Sum': 1 if score else 0, 'Info': ''}
+            return [frame(54, pb.encode(info, {1: ('Score', 'u', None), 2: ('Rank', 'u', None), 3: ('Sum', 'u', None), 4: ('Info', 's', None)}))]
         if op == 25 and conn.account:                    # ReqRecord "GACHA_<banner>": the offline pull history
             key = pb.decode(body, {1: ('n', 's', None)}).get('n', '')
             if key.startswith('GACHA_'):

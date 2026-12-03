@@ -8,7 +8,7 @@ foreach ($sp in $SnowpeakSdkPorts) { $h = if ($sp -eq 893) { $SnowpeakNames.sdk_
 $log = Join-Path $env:TEMP 'snowpeak_responder_test.log'
 $env:SNOWPEAK_DATA = Join-Path $env:TEMP ('snowpeak_test_' + [guid]::NewGuid())   # never touch real server data
 $p = Start-Process $mitm -ArgumentList (@('--listen-host', '127.0.0.1') + $modes + @('--set', 'connection_strategy=lazy', '--set', 'ssl_insecure=true',
-     '-s', (Join-Path $PSScriptRoot '..\sdk_addon.py'))) -RedirectStandardOutput $log -WindowStyle Hidden -PassThru
+     '-s', "`"$(Join-Path $PSScriptRoot '..\sdk_addon.py')`"")) -RedirectStandardOutput $log -WindowStyle Hidden -PassThru
 $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 $fails = 0
 try {

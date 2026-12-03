@@ -38,7 +38,7 @@ def use_item(ctx, iid, count):
     if not it or int(it.get('Count', 1)) < count:
         return 'Item_OpenBox', {'tbAward': []}, f'item {iid} x{count}: not owned / not enough'
     g = unpack_gdpl(it['Template'])
-    lt = (rewards.others(g) or {}).get('LuaType') if g[0] == 4 else None
+    lt = (_template(g) or {}).get('LuaType') if g[0] in (4, 5) else None
     if lt == 'vigor_box':
         n = _vigor_from(ctx, [(it, count)])
         return 'Item_OpenBox', {'tbAward': [[VIGOR, n]]}, f'item {iid} {g} x{count}: +{n} stamina'
@@ -47,6 +47,10 @@ def use_item(ctx, iid, count):
         if got is not None:
             return 'Item_OpenBox', {'tbAward': got}, f'item {iid} {g} x{count}: box opened'
     return 'Item_OpenBox', {'tbAward': []}, f'item {iid} {g} ({lt}) x{count}: not supported yet, nothing used'
+
+def _template(g):
+    from . import gamedata
+    return rewards.others(g) if g[0] == 4 else gamedata.by_id_gdpl('item/templates/suplies').get(tuple(g))
 
 def _give(ctx, x):
     g, n = [int(v) for v in x[:4]], int(x[4]) if len(x) > 4 else 1
@@ -60,7 +64,7 @@ def _give(ctx, x):
 def open_box(ctx, it, count, select):
     import random
     from . import gamedata
-    o = rewards.others(unpack_gdpl(it['Template'])) or {}
+    o = _template(unpack_gdpl(it['Template'])) or {}
     rows = [r for r in gamedata.table('item/box') if r.get('Index') == o.get('Param1')]
     if not rows or int(it.get('Count', 1)) < count:
         return None

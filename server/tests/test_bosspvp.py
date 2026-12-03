@@ -96,5 +96,17 @@ _, cc = call('ClimbTowerLogic_CheckCycleLevel', {})
 check(cc.get('timeID') == seen[2] and cc['cfg']['nEndTime'] == clock.parse('202702160400'), f'tower cycle check sends the half month ({cc})')
 clock.set_offset(0)
 
+import types
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import gameserver
+from snowpeak import pb
+acc.set_str_attr(51, 10 * 3 + 100 + 4, '1234')
+srv, conn = gameserver.Server.__new__(gameserver.Server), types.SimpleNamespace(account=acc)
+q = pb.encode({'n': 'BossChallenge_Rank1'}, {1: ('n', 's', None)})
+lst = pb.decode(srv.dispatch(conn, 51, q)[0][39:], {1: ('RankName', 's', None), 2: ('List', 'rm', {1: ('MemberName', 's', None), 2: ('Score', 'u', None), 3: ('Info', 's', None)})})
+me = pb.decode(srv.dispatch(conn, 53, q)[0][39:], {1: ('Score', 'u', None), 2: ('Rank', 'u', None), 3: ('Sum', 'u', None)})
+check(lst.get('RankName') == 'BossChallenge_Rank1' and lst['List'][0]['Score'] >= 1234, f'ranking list answered ({lst})')
+check(me.get('Rank') == 1 and me.get('Score') == lst['List'][0]['Score'], f'own rank answered: 1st ({me})')
+
 print('ALL PASS' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

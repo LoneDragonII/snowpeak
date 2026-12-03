@@ -100,7 +100,7 @@ try {
     $env:SNOWPEAK_EXPORT_STATUS = Join-Path $LogDir 'addon_status.txt'
     $env:EXPORT_RELAY_PORT = '5200'
     $m = Start-Process $mitm -ArgumentList @('--listen-host', '127.0.0.1', '--mode', 'reverse:https://127.0.0.1:9@443',
-          '--set', 'connection_strategy=lazy', '--set', 'keep_host_header=true', '-s', (Join-Path $PSScriptRoot 'export_addon.py')) `
+          '--set', 'connection_strategy=lazy', '--set', 'keep_host_header=true', '-s', "`"$(Join-Path $PSScriptRoot 'export_addon.py')`"") `
           -RedirectStandardOutput (Join-Path $LogDir 'responder.log') -RedirectStandardError (Join-Path $LogDir 'responder.err.log') `
           -WindowStyle Hidden -PassThru
     $procs += $m

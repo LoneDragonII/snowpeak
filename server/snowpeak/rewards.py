@@ -2,6 +2,8 @@
 
 Reward tuples sent to the client are [G, D, P, L, count, category] where category 1 = first clear,
 2 = base drop, 3 = random drop (matches the captured official settlement replies).
+Monthly card: the card item (LuaType monthcard_box, Param1 days) adds its days to the card's end time, attribute
+group 26 sid 0 (IBLogic.BuyGroupId / nMonthCardTask); monthcard_active / monthcard_daily serve the daily sign-in.
 Currency ids (attribute group 1, sid = type*2+1) follow MikuSB's AttrIds (MIT): money 1, gold 2, silver 3.
 """
 import time
@@ -13,6 +15,21 @@ CUR_SID = {'gold_box': 5, 'silver_box': 7, 'sevenDay_Box1': 11}   # Gold (Gold),
 # Premium (money_box, money type 1) is NOT an attribute: see Account.premium() / add_premium() below
 STACKABLE_GENRES = {4, 5}
 VIGOR_SECONDS = 360   # 1 stamina per 6 minutes (client LocalNotification.lua)
+
+MONTHCARD_GROUP = 26
+MONTHCARD_ITEM = (4, 3, 4, 1)
+MONTHCARD_GIFTS = ((4, 3, 2, 1), (4, 2, 1, 6), (5, 28, 1, 1, 1))
+
+def monthcard_active(ctx):
+    return ctx.account.get_attr(MONTHCARD_GROUP, 0) > clock.now()
+
+def monthcard_daily(ctx):
+    o = others(MONTHCARD_ITEM) or {}
+    out = []
+    for g, n in zip(MONTHCARD_GIFTS, (o.get('Param2'), o.get('Param3'), MONTHCARD_GIFTS[2][4])):
+        if int(n or 0) > 0 and grant(ctx, g[:4], int(n)):
+            out.append(list(g[:4]) + [int(n)])
+    return out
 
 def others(g):
     return gamedata.by_id_gdpl('item/templates/others').get(tuple(g))
@@ -63,6 +80,10 @@ def _grant(ctx, g, count):
                 val = acc.get_attr(CURRENCY_GROUP, sid) + count * int(o.get('Param2') or 1)
                 acc.set_attr(CURRENCY_GROUP, sid, val); ctx.sync.attr(CURRENCY_GROUP, sid, val)
                 return True
+        if lt == 'monthcard_box':
+            end = max(acc.get_attr(MONTHCARD_GROUP, 0), clock.now()) + count * int(o.get('Param1') or 30) * 86400
+            acc.set_attr(MONTHCARD_GROUP, 0, end); ctx.sync.attr(MONTHCARD_GROUP, 0, end)
+            return True
         if lt == 'explore_exp_box':
             from . import darkzone
             darkzone.add_exp(ctx, count * int(o.get('Param1') or 1)); return True

@@ -1,5 +1,5 @@
 # Snowpeak one-click entry (Snowpeak.bat). No console: progress shows on the splash window (art\ image).
-#  0. optional update check (asks first; server\update.ps1)
+#  0. updates: installs a newer Snowpeak release by itself (server\update.ps1; config update_check auto/ask/never)
 #  1. Python check (3.11+), and the two Python packages (cryptography, mitmproxy) installed for this user if missing
 #  2. first run: setup from your own game files in .\game (tools\setup_game.py: keys, run copy, tables, mod paks)
 #  3. player data: an account saved by Save-My-Account.bat, or (after asking) a new one
@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $root = Split-Path $PSScriptRoot
 
-# 0. updates: asks first, then reads the latest release on GitHub (server\update.ps1); restarts after an update
+# 0. updates (server\update.ps1): restarts after an update
 try {
     if (& (Join-Path $PSScriptRoot 'update.ps1') -Root $root) {
         Start-Process (Join-Path $root 'Snowpeak.bat'); exit 0

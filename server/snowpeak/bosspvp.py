@@ -123,6 +123,19 @@ def _ranking_reward(ctx):
     ctx.session['bosspvp_rank_award'] = got
     return got
 
+def rank_score(account):
+    """The player's ranking score this period (the sum of each boss's best score) for the client's ranking queries
+    (ReqRankList / ReqRank, gameserver.py): offline the player is the only entry, rank 1 once they have a score."""
+    total = 0
+    for k, v in account.p.get('StrAttrs', {}).items():
+        gid, sid = int(k) >> 16, int(k) & 0xffff
+        if gid == GID and sid >= BASE and sid % SUB == 4:
+            try:
+                total += int(float(v or 0))
+            except ValueError:
+                pass
+    return total
+
 def ensure(ctx):
     row, key, _, _ = current()
     if not row:
