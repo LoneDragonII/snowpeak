@@ -49,6 +49,20 @@ All three are PC builds of the same Steam depot. Only the first is required; the
 
 Snowpeak never changes these folders; it only reads them.
 
+### Uncensored: 3.5 is required
+
+The final version censored many files by overwriting them: outfit textures and body shapes, character pictures and
+animated art, interaction scenes and dorm rooms. The originals are no longer in 3.6, so **the full uncensor needs your
+own 3.5 files in `games\3.5\`** (the 9 GB file list above is enough). Without them you only get what the game's own
+switch can restore (the files 3.6 still ships in both versions).
+
+1. Download 3.5 with the second DepotDownloader command above (`-filelist docs/v35_restore_filelist.txt`), into
+   `games\3.5\`. Do it soon: old versions may not stay downloadable forever.
+2. Start Snowpeak as usual. The uncensor file is built once, at the next start (about a minute).
+
+Snowpeak does not include, link to or support other uncensor mods: they ship the game's own files, and we never
+distribute game files. If you have one installed, remove it, as it overrides Snowpeak's version.
+
 ## Overview
 
 - `server/gameserver.py`: game server (TCP, port 5200), the protocol codec and the RPC handlers
