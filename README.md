@@ -29,25 +29,47 @@ All three are PC builds of the same Steam depot. Only the first is required; the
 - **3.6:** your normal installed copy is this version. Copy the whole folder into `games\3.6\` (Steam: Manage →
   Browse local files). All versions live side by side in `games\`; your account and settings stay in `server\data\`,
   so nothing else ever has to be moved.
-- **3.5 and 1.4:** download them yourself with [DepotDownloader](https://github.com/SteamRE/DepotDownloader) and your
-  own Steam account. `<app>` and `<depot>` are your game's Steam app ID and its main content depot, and `<manifest>`
-  is that depot's manifest from the build date above (all three are listed on the game's SteamDB page). Either the
-  full build:
-
-  `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -dir games/3.5`
-
-  or only the files Snowpeak reads (about 9 GB for 3.5, 0.7 GB for 1.4), with the file lists in `docs\`:
-
-  `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -filelist docs/v35_restore_filelist.txt -dir games/3.5`
-
-  `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -filelist docs/v14_voice_filelist.txt -dir games/1.4`
-
-  The oldest events (experimental) need the full 1.4 build, not only the voice files.
-
-  Whatever you add, Snowpeak builds what it needs from it the next time you start it; the launcher shows which
-  versions it found and what is missing without them.
+- **3.5 and 1.4:** download them yourself from Steam with your own account, as described in "Downloading 3.5 and
+  1.4" below. Whatever you add, Snowpeak builds what it needs from it the next time you start it; the launcher shows
+  which versions it found and what is missing without them.
 
 Snowpeak never changes these folders; it only reads them.
+
+### Downloading 3.5 and 1.4
+
+**Why the exact numbers are not written here:** this project never names the game it works with, in its code or in
+its documentation. That keeps it a general offline-server project rather than a download guide for one specific
+game, and keeps it from being found by searching for that game. The download command needs three numbers that
+identify the game, so you look them up once yourself (about two minutes). They are public: no account or special
+access is needed to see them.
+
+**What you need:** [DepotDownloader](https://github.com/SteamRE/DepotDownloader) (free, open source) and the Steam
+account that owns the game. Steam only gives old versions to accounts that own the game, so you log in with your own.
+Snowpeak never sees your login: DepotDownloader talks to Steam directly.
+
+**Step 1: find the three numbers on [SteamDB](https://steamdb.info/)** (search for the game's name there):
+
+1. **App ID** (`<app>`): the number at the top of the game's page, also in its address (`steamdb.info/app/<app>/`).
+   You can also see it in Steam: your game's folder `steamapps` has a file `appmanifest_<app>.acf`.
+2. **Depot ID** (`<depot>`): open the **Depots** tab and take the game's main Windows content depot (the large one,
+   tens of GB, not a language or soundtrack depot).
+3. **Manifest ID** (`<manifest>`): click that depot, open its **Manifests** tab and take the manifest whose date
+   matches the build date in the table above: **2026-02-28 for 3.5**, **2023-12-19 for 1.4**. Each version has its
+   own manifest; the app and depot numbers are the same for both.
+
+**Step 2: download** into Snowpeak's `games` folder (run from the Snowpeak folder; replace `<you>` with your Steam
+account name; DepotDownloader asks for your password and Steam Guard code):
+
+Only the files Snowpeak reads (recommended: about 9 GB for 3.5, 0.7 GB for 1.4), with the file lists in `docs\`:
+
+    DepotDownloader -username <you> -app <app> -depot <depot> -manifest <manifest-3.5> -filelist docs/v35_restore_filelist.txt -dir games/3.5
+    DepotDownloader -username <you> -app <app> -depot <depot> -manifest <manifest-1.4> -filelist docs/v14_voice_filelist.txt -dir games/1.4
+
+Or a whole build (needed for the oldest events, which use the full 1.4 build, not only the voice files):
+
+    DepotDownloader -username <you> -app <app> -depot <depot> -manifest <manifest-1.4> -dir games/1.4
+
+**Step 3:** start Snowpeak as usual. Do the downloads soon: old versions may not stay downloadable forever.
 
 ### Uncensored: 3.5 is required
 
@@ -56,7 +78,7 @@ animated art, interaction scenes and dorm rooms. The originals are no longer in 
 own 3.5 files in `games\3.5\`** (the 9 GB file list above is enough). Without them you only get what the game's own
 switch can restore (the files 3.6 still ships in both versions).
 
-1. Download 3.5 with the second DepotDownloader command above (`-filelist docs/v35_restore_filelist.txt`), into
+1. Download 3.5 as in "Downloading 3.5 and 1.4" above (the `docs/v35_restore_filelist.txt` command), into
    `games\3.5\`. Do it soon: old versions may not stay downloadable forever.
 2. Start Snowpeak as usual. The uncensor file is built once, at the next start (about a minute).
 
