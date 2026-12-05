@@ -23,7 +23,7 @@ usage: python gameserver.py [--host 127.0.0.1] [--port 5200] [--import <blob.bin
 import argparse, asyncio, base64, glob, json, os, struct, time, zlib
 from snowpeak import pb
 from snowpeak import names
-from snowpeak import battlepass, bosspvp, onlineboss, config, daily, events, features, gacha, identity, items, profiles, quests, riki, shops, starter
+from snowpeak import battlepass, bosspvp, onlineboss, rewards, config, daily, events, features, gacha, identity, items, profiles, quests, riki, shops, starter
 from snowpeak.account import Account, Sync, new_login
 from snowpeak.handlers import HANDLERS
 
@@ -35,6 +35,7 @@ OP_NAMES = {0: 'Heartbeat', 1: 'ReqLogin', 3: 'ReqReconnect', 7: 'ReqCallGS', 9:
             13: 'ReqMailAttachment', 15: 'ReqDelMail', 25: 'ReqRecord', 51: 'ReqRankList', 53: 'ReqRank', 39: 'ReqPlayerRecommend',
             321: 'ReqChangeWorldChannel'}
 OP_RSP_CALLGS, OP_NTF_SYNC, OP_NTF_LINEUP, OP_NTF_SCRIPT = 8, 1004, 1005, 1010
+VIGOR_TICK = 30
 
 def log(*a):
     print(time.strftime('%H:%M:%S'), *a, flush=True)
@@ -72,6 +73,7 @@ class Server:
         peer = writer.get_extra_info('peername')
         log('client connected', peer)
         conn = Conn()
+        tick = asyncio.create_task(self._vigor_ticks(conn, writer))
         try:
             while True:
                 hdr = await reader.readexactly(HDR)
@@ -90,8 +92,22 @@ class Server:
         except Exception as e:
             log('error', repr(e))
         finally:
+            tick.cancel()
             log('client disconnected', peer)
             writer.close()
+
+    async def _vigor_ticks(self, conn, writer):
+        while True:
+            await asyncio.sleep(VIGOR_TICK)
+            if not conn.account:
+                continue
+            try:
+                ctx = Ctx(conn.account, conn.session)
+                if rewards.vigor_tick(ctx):
+                    writer.write(frame(OP_NTF_SYNC, ctx.sync.encode()))
+                    conn.account.save()
+            except Exception as e:
+                log('vigor tick error', repr(e))
 
     # ---------- accounts ----------
     def _files(self):
@@ -185,6 +201,7 @@ class Server:
         unlocked = gacha.on_login(conn.account)
         if unlocked:
             log(f'gacha: pick-up choice unlocked on banner(s) {unlocked}')
+        rewards.vigor(Ctx(conn.account, conn.session))
         out = [frame(2, conn.account.encode_login(self.global_attrs), compress=True)]
         conn.account.save()
         # captured login pushes (world chat url, settings, event times...). Friend lists (0x3f8, 0x3fb) belong to
@@ -303,6 +320,7 @@ class Server:
             return [frame(4, pb.encode({'SessionId': ''}, pb.RSP_RECONNECT))]
         conn.account = Account.load(path)
         log(f'ReqReconnect -> pid {req.get("Pid")}')
+        rewards.vigor(Ctx(conn.account, conn.session))
         out = [frame(4, conn.account.encode_reconnect(), compress=True)]
         conn.account.save()
         return out

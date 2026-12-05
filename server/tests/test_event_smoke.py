@@ -55,6 +55,15 @@ for eid in wanted:
     acc, problems = fresh(), []
     rewards.add_vigor(Ctx(acc), 100000) if hasattr(rewards, 'add_vigor') else None
     events.on_login(acc, log=lambda *x: None)
+    from snowpeak import quests
+    one_time = [(g, i) for g, i, r, ref in quests.active() if not ref and g == quests.G_DLC]
+    for g, i in one_time:
+        acc.set_attr(g, i, 3)
+    cleared = quests.replay_reset(Ctx(acc))
+    if one_time and any(acc.get_attr(g, i) for g, i in one_time):
+        problems.append(f'replay: {sum(1 for g, i in one_time if acc.get_attr(g, i))} of {len(one_time)} event missions still claimed after the replay reset')
+    if quests.replay_reset(Ctx(acc)):
+        problems.append('replay: the reset ran twice for the same choice')
     row = events.events().get(eid) or {}
     op = run(acc, problems, 'DLCLogic_CheckOpenAct', {})
     if not (op or {}).get('bOpen'):
@@ -107,6 +116,14 @@ for eid in wanted:
         checked.append(f"OnlineBoss={ob.get('nId')} levels {len(ob['tbLevel'])} award {aw}")
         if not claimed and not (aw or {}).get('tbAwardList'):
             problems.append(f'OnlineBoss {ob.get("nId")}: no damage award after a full-damage clear ({aw})')
+        for lid, *_ in ob['tbLevel']:
+            run(acc, problems, 'Chapter_DealLevelSettlement', {'sCmd': 'OnlineBoss_LevelSettlement',
+                'tbParam': {'nID': lid, 'nAllDamage': 10 ** 9, 'bSuccess': True}})
+        ids = [r['Id'] for r in gamedata.table('dlc/onlineboss/reward') if r.get('ActId') == ob.get('nId')]
+        run(acc, problems, 'OnlineBoss_DamageAward', {'tbIdList': ids})
+        left = [i for i in ids if not acc.get_attr(120, 2) >> i & 1]
+        if left:
+            problems.append(f'OnlineBoss {ob.get("nId")}: damage rewards {left} out of reach with every solo level at its cap')
     d = run(acc, problems, 'DefendLogic_CheckOpenAct', {})
     if d is not None and (d.get('bOpen') or d.get('nId') or d.get('nActId')):
         run(acc, problems, 'DefendLogic_SelectDiff', {'nDiffId': 1})

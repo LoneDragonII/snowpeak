@@ -6,11 +6,11 @@ Saved state (string attributes, group 1 = ShopLogic.GID):
 Event shops: dlc/dlc_shop (tabs) + dlc/dlc_goods (goods); their open dates come from the client table (the chosen
 event's shops are re-dated by the event pak, tools/build_event_pak.py). Replaying an event makes its goods earnable
 again: an event good's count from before the event was chosen (events.since(); purchase time "t", none for official
-purchases) is cleared, whatever its limit.
+purchases) is cleared, whatever its limit. Goods in config unlimited_goods never sell out: their count stays 0.
 Prices: Price1/Price2 = [g,d,p,l,n] (an item) or [moneyType, n] (currency: attribute group 1, sid = type*2+1).
 """
 import json, random, time
-from . import clock, gamedata, rewards
+from . import clock, config, gamedata, rewards
 from .handlers import rpc
 
 GID = 1
@@ -103,6 +103,7 @@ def get_open_time(ctx, a):
 @rpc('ShopLogic_GetGoodsList')
 def get_goods_list(ctx, a):
     sid = int(a.get('nShopId') or 0)
+    restock(ctx)
     data = _shop_data(ctx, sid)
     return {'shopId': sid, 'goodsList': data['tbgoods']}
 
@@ -127,6 +128,12 @@ def period(limit_type, now=None):
     lt = int(limit_type or 0)
     return {1: t.date().toordinal(), 2: t.date().toordinal() - t.weekday(), 3: t.year * 12 + t.month}.get(lt)
 
+def _unlimited(goods_id):
+    try:
+        return int(goods_id) in {int(x) for x in config.get('unlimited_goods') or []}
+    except (TypeError, ValueError):
+        return False
+
 def restock(ctx, gid=None):
     """Clear the purchase counts of goods whose day/week/month has passed (one goods id, or all bought ones)."""
     acc = ctx.account
@@ -138,6 +145,11 @@ def restock(ctx, gid=None):
         if not g or not raw:
             continue
         gd = json.loads(raw); now_p = period(g.get('LimitType'))
+        if gd.get('buynum') and _unlimited(sid - GOODS_START):
+            gd['buynum'] = 0
+            s = json.dumps(gd, separators=(',', ':'))
+            acc.set_str_attr(GID, sid, s); ctx.sync.str_attr(GID, sid, s); ctx.dirty = True
+            continue
         from . import events
         since = events.since()
         if since and gd.get('buynum') and int(gd.get('t') or 0) < since and _event_good(sid - GOODS_START):
@@ -166,7 +178,7 @@ def buy_goods(ctx, a):
     raw = ctx.account.get_str_attr(GID, GOODS_START + gid)
     gd = json.loads(raw) if raw else {'buynum': 0}
     lim = g.get('LimitNum')
-    if g.get('LimitType') and lim not in (None, -1) and gd.get('buynum', 0) + count > int(lim):
+    if g.get('LimitType') and lim not in (None, -1) and not _unlimited(gid) and gd.get('buynum', 0) + count > int(lim):
         return {'sErr': 'ui.TxtLimitBuy'}
     prices = [p for p in (g.get('Price1'), g.get('Price2')) if p]
     if g.get('Calculation') == 1 and len(prices) == 2:          # pay with one of two currencies
@@ -179,7 +191,7 @@ def buy_goods(ctx, a):
     item = g.get('GDPLN') or []
     if len(item) >= 5:
         rewards.grant(ctx, item[:4], item[4] * count)
-    gd['buynum'] = gd.get('buynum', 0) + count
+    gd['buynum'] = 0 if _unlimited(gid) else gd.get('buynum', 0) + count
     gd['p'] = period(g.get('LimitType'))
     gd['t'] = clock.now()
     s = json.dumps(gd, separators=(',', ':'))

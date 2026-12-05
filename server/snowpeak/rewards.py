@@ -16,6 +16,18 @@ CUR_SID = {'gold_box': 5, 'silver_box': 7, 'sevenDay_Box1': 11}   # Gold (Gold),
 STACKABLE_GENRES = {4, 5}
 VIGOR_SECONDS = 360   # 1 stamina per 6 minutes (client LocalNotification.lua)
 
+def vigor_tick(ctx):
+    """Regeneration while playing: the client does not count stamina up itself, it shows what the server sends
+    (core 2 vigor, core 4 last regeneration time; the refill timer counts from that time). Called every half minute
+    per connection (gameserver.py); queues a sync when the value or the time moved."""
+    p = ctx.account.p
+    before = (int(p.get('Vigor', 0)), int(p.get('LastVigorTime', 0)))
+    v = vigor(ctx)
+    if (v, int(p.get('LastVigorTime', 0))) != before:
+        ctx.sync.core['2'] = v; ctx.sync.core['4'] = int(p['LastVigorTime']); ctx.dirty = True
+        return True
+    return False
+
 MONTHCARD_GROUP = 26
 MONTHCARD_ITEM = (4, 3, 4, 1)
 MONTHCARD_GIFTS = ((4, 3, 2, 1), (4, 2, 1, 6), (5, 28, 1, 1, 1))
@@ -168,8 +180,6 @@ def vigor(ctx):
             v = min(mx, v + n)
             p['LastVigorTime'] = last + n * VIGOR_SECONDS if v < mx else now
             p['Vigor'] = v
-    else:
-        p['LastVigorTime'] = now
     return v
 
 def set_vigor(ctx, v):
@@ -178,7 +188,7 @@ def set_vigor(ctx, v):
     p['Vigor'] = max(0, int(v))
     if was_full and p['Vigor'] < max_vigor(ctx):
         p['LastVigorTime'] = clock.now()
-    ctx.sync.core['2'] = p['Vigor']
+    ctx.sync.core['2'] = p['Vigor']; ctx.sync.core['4'] = int(p.get('LastVigorTime') or clock.now())
 
 def spend_vigor(ctx, n):
     v = vigor(ctx)
@@ -194,6 +204,8 @@ def spend_vigor(ctx, n):
 
 # ---------- player exp ----------
 def add_player_exp(ctx, n):
+    """The level goes to the client (core 0) only when it changes: the client opens its level-up screen for every level
+    it receives, so a sync of the same level after a sweep showed "level up" at the top level."""
     p = ctx.account.p
     lvl, exp = int(p.get('Level', 1)), int(p.get('Exp', 0)) + int(n)
     levels = gamedata.by_id('player/levels', 'Level')
@@ -206,8 +218,11 @@ def add_player_exp(ctx, n):
             grant(ctx, gift[:4], gift[4])
     if not isinstance(levels.get(lvl, {}).get('MaxExp'), int):
         exp = 0  # max level
+    old = int(p.get('Level', 1))
     p['Level'], p['Exp'] = lvl, exp
-    ctx.sync.core['0'] = lvl; ctx.sync.core['1'] = exp
+    if lvl != old:
+        ctx.sync.core['0'] = lvl
+    ctx.sync.core['1'] = exp
     from . import quests
     quests.state(ctx, 1, lvl)                                   # "reach adjutant level N"
 

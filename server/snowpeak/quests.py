@@ -12,6 +12,11 @@ used (item_event), quests whose Param quests are all claimed (type 62), shop pur
 logins, adjutant level, daily point claims). Quest types it cannot see (minigames, co-op, upgrades not handled yet...)
 are shown as done for daily/weekly tasks, active event missions and the season's pass missions (config.py
 quest_untracked_complete, default on), so their rewards can be claimed; permanent achievements stay as they are.
+Replaying an event (replay_reset, at login): the first login after an event was chosen (data/event.json event and
+since differ from the last ones seen for this player, server_state.json "event_replay") clears the claims of the
+event's one-time missions (event missions, activity quests the event pak opened from that day, not pass missions)
+and the hub boss's damage reward claims, so a save that played the event before (also on the official servers)
+earns them again. Unclaimed progress stays.
 """
 import datetime, json, os, time
 from . import clock, config, gamedata, rewards
@@ -234,7 +239,34 @@ def resets(ctx):
     _save_state(st)
     return new_day, new_week
 
+def replay_reset(ctx):
+    from . import events, onlineboss
+    (eid, date), since = events.selection(), events.since()
+    if not eid or date or not since:
+        return 0
+    pid = str(ctx.account.p.get('Pid'))
+    st = _load_state(); me = st.setdefault(pid, {})
+    if me.get('event_replay') == [eid, since]:
+        return 0
+    daily, weekly, normal = bp_lists()
+    n = 0
+    for g, i, r, refresh in active():
+        if refresh or (g == G_QUEST and (i in daily | weekly | normal or (clock.parse(r.get('StartTime')) or 0) < since)):
+            continue
+        if g in (G_DLC, G_QUEST) and get(ctx.account, g, i)[1]:
+            _put(ctx, g, i, 0, False); n += 1
+    row = onlineboss.open_act()
+    if row and (clock.parse(row.get('StartTime')) or 0) >= since:
+        onlineboss.ensure(ctx)
+        if ctx.account.get_attr(onlineboss.GID, onlineboss.S_AWARD):
+            ctx.account.set_attr(onlineboss.GID, onlineboss.S_AWARD, 0); ctx.sync.attr(onlineboss.GID, onlineboss.S_AWARD, 0)
+            ctx.dirty = True; n += 1
+    me['event_replay'] = [eid, since]
+    _save_state(st)
+    return n
+
 def on_login(ctx):
+    replay_reset(ctx)
     new_day, _ = resets(ctx)
     if new_day:
         event(ctx, 11)                                   # logged in on another day

@@ -22,8 +22,12 @@ gacha currency earned by playing. Defaults: an outfit every day or two and a pul
   reply_unknown_calls    calls no handler covers yet get an empty reply instead of none, so screens don't hang (true/false)
   language               the server language sent at login in SettingControl (the official servers sent en_US)
   loading_story_cgs      story CGs in the loading-picture rotation too (tools/build_art_pak.py; off: real loading pictures only)
+  loading_old_pictures   old patches' startup pictures in the loading rotation through redirects (tools/build_art_pak.py);
+                         off: some loadings (the lobby after login, missions) showed them white
   boss_rotation          weekly Boss Challenge bosses: "random" (a shuffled weekly rotation of every past period's bosses,
                          forever) or "official" (the table's own dates, which end in December 2026)
+  unlimited_goods        shop goods ids whose purchase limit never runs out (the count is cleared after each purchase);
+                         default: the logistics shop's talent reroll item (1825), which the game only sold 5 of
 dev_grants_enabled: allows server/tools/dev_grant.py to add currency to an account. Testing tool, OFF by default.
 """
 import json, os
@@ -46,7 +50,9 @@ DEFAULTS = {
     'dev_grants_enabled': False,
     'language': 'en_US',
     'loading_story_cgs': False,
+    'loading_old_pictures': False,
     'boss_rotation': 'random',
+    'unlimited_goods': [1825],
 }
 PATH = os.environ.get('SNOWPEAK_CONFIG', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config.json'))
 

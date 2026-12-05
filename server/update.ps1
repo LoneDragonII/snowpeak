@@ -14,6 +14,7 @@
 param([string]$Root = (Split-Path $PSScriptRoot), [string]$TestZip = '', [string]$TestTag = '', [string]$TestNotes = '')
 # -TestZip/-TestTag (tests only): install that zip as release <tag> without asking and without going online
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 $Repo = 'LoneDragonII/snowpeak'
 $Title = 'Snowpeak - updates'
@@ -26,7 +27,9 @@ function Ask($text, $icon = 'Question') {
     if ($TestZip) { return $true }
     [Windows.Forms.MessageBox]::Show($text, $Title, 'YesNo', $icon) -eq 'Yes'
 }
-function Say($text) { if (-not $TestZip) { [void][Windows.Forms.MessageBox]::Show($text, $Title) } else { Write-Output $text } }
+$StatusFile = ''
+function Status($m) { if ($StatusFile) { try { Set-Content -LiteralPath $StatusFile -Value $m -Encoding UTF8 } catch {} } }
+function Say($text) { Status 'CLOSE'; if (-not $TestZip) { [void][Windows.Forms.MessageBox]::Show($text, $Title) } else { Write-Output $text } }
 function Test-Kept($relp) { [bool]($Keep | Where-Object { $relp -eq $_ -or $relp.StartsWith($_ + '\') }) }
 
 $mode = 'auto'
@@ -82,11 +85,18 @@ $tmp = Join-Path $env:TEMP ("snowpeak_update_" + [guid]::NewGuid().ToString('N')
 $backup = Join-Path $tmp 'backup'
 $written = New-Object System.Collections.Generic.List[string]
 $removed = New-Object System.Collections.Generic.List[string]
+if (-not $TestZip -and (Test-Path (Join-Path $PSScriptRoot 'splash.ps1'))) {
+    $StatusFile = Join-Path $env:TEMP "snowpeak_update_status_$PID.txt"
+    Status "Downloading Snowpeak $latest..."
+    Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        "`"$(Join-Path $PSScriptRoot 'splash.ps1')`"", '-StatusFile', "`"$StatusFile`"") | Out-Null
+}
 try {
     New-Item -ItemType Directory -Force $backup | Out-Null
     $zip = Join-Path $tmp 'release.zip'
     if ($TestZip) { Copy-Item $TestZip $zip } else {
     Invoke-WebRequest -Uri $rel.zipball_url -OutFile $zip -Headers @{ 'User-Agent' = 'Snowpeak' } -UseBasicParsing -TimeoutSec 300 }
+    Status "Installing Snowpeak $latest..."
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'x')
     $src = Get-ChildItem (Join-Path $tmp 'x') -Directory | Select-Object -First 1
     if (-not $src -or -not (Test-Path (Join-Path $src.FullName 'server\snowpeak.ps1')) -or -not (Test-Path (Join-Path $src.FullName 'VERSION'))) {
@@ -136,5 +146,6 @@ try {
     Say "The update to $latest did not finish ($msg). Everything was put back as it was.`n`nSnowpeak starts as it is."
     return $false
 } finally {
+    Status 'CLOSE'
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }

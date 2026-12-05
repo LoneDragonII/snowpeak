@@ -17,7 +17,10 @@
 - Startup screen: Startup/Settings/login.txt names one patch's startup picture, login scene and theme (3.6's names
   pic_login_dlc25_01, which 3.6 does not have); this pak picks a random patch's picture (pic_login_dlcNN_01, every patch
   still in the game) with its theme music, and the login scene chosen above.
-- Old patches' pictures in the loading rotation: the startup pictures (pic_login_dlcNN_01 of every patch,
+- Old patches' pictures in the loading rotation (only with config.json loading_old_pictures or --old-pictures on; off by
+  default: the lobby loading after login and mission loadings load the picture asynchronously by its package path,
+  which these object redirects do not reach, so they showed white, client log "Couldn't find file for package
+  .../pic_loading_dlc33_04"): the startup pictures (pic_login_dlcNN_01 of every patch,
   pic_loading_download_NNN, with the restore pak also 3.5's 029-038) have no resource rows. resource.txt itself is
   left alone (the user's uncensor mod overrides it); instead the rows whose loading picture 3.6 deleted and no old build
   has (events 32-34: 36 rows, originals and their unused censored alternates) get an object redirect (an original and its censored _a twin, which the game's amend table swaps in, to the same picture) from their dead path to a startup picture: every patch's picture
@@ -108,11 +111,13 @@ def main():
     ap.add_argument('--game', required=True)
     ap.add_argument('--login', default='random', help='random (default) or a login_bg number')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--old-pictures', choices=('on', 'off'), help='old startup pictures in the loading rotation through redirects (default: config.json loading_old_pictures)')
     ap.add_argument('--story-cgs', choices=('on', 'off'), help='story CGs in the loading rotation (default: config.json loading_story_cgs)')
     a = ap.parse_args()
     sys.path.insert(0, os.path.join(HERE, '..'))
     from snowpeak import config
     cgs = a.story_cgs == 'on' if a.story_cgs else bool(config.get('loading_story_cgs'))
+    old_pics = a.old_pictures == 'on' if a.old_pictures else bool(config.get('loading_old_pictures'))
     files_in_game = game_files(a.game)
 
     # ---- login background
@@ -168,7 +173,7 @@ def main():
     for rid, path in dead:
         key = path.rsplit('/', 1)[-1]
         slots.setdefault(key[:-2] if key.endswith('_a') else key, []).append((rid, path))
-    keys = sorted(slots)
+    keys = sorted(slots) if old_pics else []
     chosen = logins + random.sample(downloads, max(0, min(len(downloads), len(keys) - len(logins))))
     redirects, pics = [], []
     for key, name in zip(keys, chosen):

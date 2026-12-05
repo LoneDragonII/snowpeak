@@ -7,6 +7,9 @@ Attribute group 120: sid 1 act (timelist Id), sid 2 damage rewards claimed (bit 
 (Launch.GPASSID), which unlocks the next level (Condition [2, previous level]). A new act starts with fresh records.
 OnlineBoss_CheckOpenAct sends the open act with its (event-pak re-dated) dates and the levels' dates.
 Event missions "take part in the team level N times" (type 52) also count solo runs, as no team can form offline.
+Team damage (client OnlineActivity: group 23, sid 10000 + (online id - 1) * 100 + 2, added to the total by the client)
+is credited from the solo records instead: the share of the solo caps reached times what the damage rewards need beyond
+them, so every damage reward of the acts with a team level (1-7) can be reached alone.
 Rankings (ReqRankList / ReqRank "OnlineBossCoop_Rank<act>", gameserver.py) rank the player alone by rank_score.
 """
 import random
@@ -15,6 +18,7 @@ from .handlers import rpc, GID_PASS
 from .features import open_row
 
 GID, DMG_GID = 120, 119
+ONLINE_GID, ONLINE_START, ONLINE_STEP, ONLINE_DAMAGE = 23, 10000, 100, 2
 S_ACT, S_AWARD = 1, 2
 T_TEAM_RUNS = 52
 
@@ -40,6 +44,25 @@ def open_act():
 def _levels(row):
     return [int(i) for i in (row or {}).get('LevelList') or []]
 
+def _team_sid(row):
+    n = int((row or {}).get('OnlineLevel') or 0)
+    return ONLINE_START + (n - 1) * ONLINE_STEP + ONLINE_DAMAGE if n > 0 else 0
+
+def team_credit(account, row):
+    lv = gamedata.by_id('dlc/onlineboss/level')
+    caps = [(lid, int((lv.get(lid) or {}).get('MaxDamage') or 0)) for lid in _levels(row)]
+    if not _team_sid(row) or any(c <= 0 for _, c in caps):
+        return 0
+    need = max((int(r.get('Damage') or 0) for r in gamedata.table('dlc/onlineboss/reward') if r.get('ActId') == row['Id']), default=0)
+    cap = sum(c for _, c in caps)
+    got = sum(min(account.get_attr(DMG_GID, lid), c) for lid, c in caps)
+    return max(0, need - cap) * got // cap if cap else 0
+
+def _sync_team(ctx, row):
+    sid = _team_sid(row)
+    if sid:
+        _set(ctx, ONLINE_GID, sid, team_credit(ctx.account, row))
+
 def ensure(ctx):
     row = open_act()
     if not row:
@@ -48,11 +71,13 @@ def ensure(ctx):
         _set(ctx, GID, S_ACT, row['Id']); _set(ctx, GID, S_AWARD, 0)
         for lid in _levels(row):
             _set(ctx, DMG_GID, lid, 0)
+    _sync_team(ctx, row)
     return row
 
 def total_damage(account):
     row = next((r for r in gamedata.table('dlc/onlineboss/timelist') if r.get('Id') == account.get_attr(GID, S_ACT)), None)
-    return sum(account.get_attr(DMG_GID, lid) for lid in _levels(row))
+    sid = _team_sid(row)
+    return sum(account.get_attr(DMG_GID, lid) for lid in _levels(row)) + (account.get_attr(ONLINE_GID, sid) if sid else 0)
 
 def rank_score(account):
     return total_damage(account)
@@ -99,6 +124,7 @@ def settlement(ctx, a):
         return [[], [], []]
     ensure(ctx)
     _record(ctx, lid, a.get('nAllDamage'))
+    _sync_team(ctx, ensure(ctx))
     if a.get('bSuccess') or int(lv.get('MaxDamage') or 0) < 0:
         n = _get(ctx, GID_PASS, lid) + 1
         _set(ctx, GID_PASS, lid, n)

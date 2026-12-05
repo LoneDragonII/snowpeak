@@ -61,6 +61,40 @@ try:
     r3 = login(real_login['hdr'], pb.encode({'Provider': names.get('provider'), 'Token': tok2}, {1: ('Provider', 's', None), 2: ('Token', 's', None)}))
     check(not first2 and r3['Data']['Pid'] == acc['uid'], 'same device logs back into the same account')
     check(os.path.exists(os.path.join(data, 'accounts', f'{acc["uid"]}.json')), 'new account saved to its own file')
+    f = os.path.join(data, 'accounts', f'{acc["uid"]}.json')
+    saved = json.load(open(f, encoding='utf-8'))
+    saved['login']['Data']['GachaRecords'] = {'1000': [{'nTime': 1, 'nId': 1000, 'nOrder': 1, 'tbGDPL': [1, 1, 1, 1]}]}
+    json.dump(saved, open(f, 'w', encoding='utf-8'))
+    acc3, _ = identity.login('guest', 'test-device-1')
+    tok3 = base64.b64encode(json.dumps({'authToken': acc3['token'], 'uid': str(acc3['uid'])}).encode()).decode()
+    r4 = login(real_login['hdr'], pb.encode({'Provider': names.get('provider'), 'Token': tok3}, {1: ('Provider', 's', None), 2: ('Token', 's', None)}))
+    check(r4['Data']['Pid'] == acc['uid'] and 'GachaRecords' in json.load(open(f, encoding='utf-8'))['login']['Data'],
+          'a save with a pull history logs in (history kept in the save)')
+    saved = json.load(open(f, encoding='utf-8'))
+    saved['login']['Data'].update(Vigor=0, LastVigorTime=int(time.time()) - 350)
+    json.dump(saved, open(f, 'w', encoding='utf-8'))
+    acc4, _ = identity.login('guest', 'test-device-1')
+    tok4 = base64.b64encode(json.dumps({'authToken': acc4['token'], 'uid': str(acc4['uid'])}).encode()).decode()
+    body4 = pb.encode({'Provider': names.get('provider'), 'Token': tok4}, {1: ('Provider', 's', None), 2: ('Token', 's', None)})
+    h = bytes.fromhex(real_login['hdr'])
+    s = socket.create_connection(('127.0.0.1', port), timeout=5)
+    s.sendall(h[:10] + struct.pack('<I', len(body4)) + h[14:39] + body4)
+    s.settimeout(1.0); buf, t0, ticks = b'', time.time(), []
+    while time.time() - t0 < 40 and not ticks:
+        try:
+            d = s.recv(65536)
+            if not d: break
+            buf += d
+        except socket.timeout:
+            pass
+        while len(buf) >= 39 and len(buf) >= 39 + struct.unpack_from('<I', buf, 10)[0]:
+            ln, op = struct.unpack_from('<I', buf, 10)[0], struct.unpack_from('<H', buf, 2)[0]
+            m, buf = buf[39:39 + ln], buf[39 + ln:]
+            if op == 1004:
+                ticks.append(pb.decode(zlib.decompress(m) if m[:1] == bytes([0x78]) else m, pb.NTF_SYNC_PLAYER).get('Core') or {})
+    s.close()
+    core = ticks[0] if ticks else {}
+    check(str(core.get('2', core.get(2))) == '1' and int(core.get('4', core.get(4)) or 0) > 0, f'stamina regenerates while connected: sync pushed within 40 s ({core})')
     rc = login(real_login['hdr'], pb.encode({'Pid': acc['uid'], 'SessionId': 'x'}, pb.REQ_RECONNECT), 3, pb.RSP_RECONNECT)
     check(rc.get('Data', {}).get('Pid') == acc['uid'] and rc.get('SessionId'), 'reconnect returns the current save of that player')
 finally:

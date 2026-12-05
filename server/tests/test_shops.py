@@ -40,6 +40,15 @@ else:
     check(json.loads(acc.get_str_attr(1, 2254))['buynum'] == before + 1, 'buy count saved')
     check(any(k == str(1 << 16 | 2254) for k in c.sync.custom_str), 'buy count synced to the client')
 
+acc.set_str_attr(1, 1000 + 1825, '{"buynum":5}')
+c, r = call('ShopLogic_GetGoodsList', {'nShopId': 18})
+check(json.loads(acc.get_str_attr(1, 2825))['buynum'] == 0, 'unlimited goods 1825: an old sold-out count is cleared when the shop opens')
+from snowpeak import rewards
+rewards.grant(Ctx(), [5, 7, 1, 1], 2000)
+for _ in range(3):
+    c, r = call('ShopLogic_BuyGoods', {'nGoodsId': 1825, 'nCount': 5})
+check('sErr' not in r and r['tbGoods'] == [5, 6, 2, 1, 5] and json.loads(acc.get_str_attr(1, 2825))['buynum'] == 0,
+      f'unlimited goods 1825: bought 3 x 5, never sold out ({r})')
 c, r = call('ShopLogic_BuyGoods', {'nGoodsId': 1301, 'nCount': 1000000})
 check(r.get('sErr'), 'cannot buy without enough currency')
 
