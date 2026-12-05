@@ -50,6 +50,18 @@ try:
     r = login(real_login['hdr'], bytes.fromhex(real_login['body_hex']))
     check(r['Data']['Pid'] and len(r['Data']['Items']) > 100, f'real token -> imported account (pid {r["Data"]["Pid"]}, {len(r["Data"]["Items"])} items)')
 
+    unread = [it['Id'] for it in r['Data']['Items'] if not int(it.get('Flag') or 0) & 4][:3]
+    if unread:
+        h = bytes.fromhex(real_login['hdr'])
+        body = bytes.fromhex(real_login['body_hex'])
+        s = socket.create_connection(('127.0.0.1', port), timeout=5)
+        s.sendall(h[:10] + struct.pack('<I', len(body)) + h[14:39] + body)
+        time.sleep(1.5)
+        ids = pb.encode({'Ids': unread}, {1: ('Ids', 'pu', None)})
+        s.sendall(h[:2] + struct.pack('<H', 1015) + h[4:10] + struct.pack('<I', len(ids)) + h[14:39] + ids)
+        time.sleep(1.0); s.close(); time.sleep(0.5)
+        saved_items = {it['Id']: it for it in json.load(open(os.path.join(data, 'accounts', f'{r["Data"]["Pid"]}.json'), encoding='utf-8'))['login']['Data']['Items']}
+        check(all(int(saved_items[i].get('Flag') or 0) & 4 for i in unread), f'items marked seen by the client stay seen (read flag saved for {len(unread)} items)')
     acc, first = identity.login('guest', 'test-device-1')
     tok = base64.b64encode(json.dumps({'authToken': acc['token'], 'uid': str(acc['uid'])}).encode()).decode()
     body = pb.encode({'Provider': names.get('provider'), 'Token': tok}, {1: ('Provider', 's', None), 2: ('Token', 's', None)})

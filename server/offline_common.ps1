@@ -116,6 +116,22 @@ function Show-SnowpeakMessage([string]$Text, [string]$Title = 'Snowpeak', [strin
     try { return [Windows.Forms.MessageBox]::Show($owner, $Text, $Title, $Buttons, $Icon) } finally { $owner.Close(); $owner.Dispose() }
 }
 
+# a click in a console window with QuickEdit on starts a text selection, and the window then pauses the script at its
+# next output until Enter is pressed (the cleanup after the game waited for that); turn QuickEdit off for this window
+function Disable-SnowpeakQuickEdit {
+    try {
+        if (-not ('SnowpeakConsole' -as [type])) {
+            Add-Type -Name SnowpeakConsole -Namespace '' -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);
+'@
+        }
+        $h = [SnowpeakConsole]::GetStdHandle(-10); $m = 0
+        if ([SnowpeakConsole]::GetConsoleMode($h, [ref]$m)) { [void][SnowpeakConsole]::SetConsoleMode($h, (($m -band (-bnot 0x40)) -bor 0x80)) }
+    } catch {}
+}
+
 function Show-SnowpeakNotice([string]$Text, [string]$Title = 'Snowpeak') {
     $common = Join-Path $PSScriptRoot 'offline_common.ps1'
     $q = { param($s) "'" + $s.Replace("'", "''") + "'" }

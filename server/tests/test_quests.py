@@ -102,5 +102,11 @@ for s in subs:
     quests._put(Ctx(), quests.G_QUEST, s, int(qq[s].get('CheckValue') or 1), False)
     quests._claim(Ctx(), quests.G_QUEST, s, qq[s])
 check(quests.get(acc, quests.G_QUEST, par) == (len(subs), False), f'quest {par}: {len(subs)} claimed sub-quests counted, ready to claim')
+c, r = call('AchievementExtend_WeeklyRedDot', {'tbList': [201, 5]})
+check(r == {} and acc.get_attr(8, 201) == 1 and acc.get_attr(8, 5) == quests.get(acc, 8, 5)[0] * 2 + quests.get(acc, 8, 5)[1],
+      'weekly task marker 201 saved (group 8), ids outside 200-299 ignored')
+before = acc.get_attr(111, 3)
+c, r = call('AchievementExtend_RefreshPopFlag', {'tbList': [61, 62]})
+check(r == {} and acc.get_attr(111, 3) == before | 6 and c.sync.custom, 'task pop-ups 61/62 marked shown (group 111 sid 3 bits 1-2) and synced')
 print('FAILED' if fails else 'ALL PASSED (quests)', fails)
 sys.exit(1 if fails else 0)

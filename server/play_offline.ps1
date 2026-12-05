@@ -1,7 +1,7 @@
-# Play the game fully offline (works with every network adapter disabled). Started by Play-Offline.bat (as admin).
+# Play the game fully offline (works with every network adapter disabled). Started by Snowpeak.bat (quiet) or server\Play-Offline.bat (console).
 #
-#   Play-Offline.bat            start the local server + responder, launch the game, clean up when the game closes
-#   Play-Offline.bat -DryRun    start everything, self-test it, clean up (does not launch the game)
+#   server\Play-Offline.bat            start the local server + responder, launch the game, clean up when the game closes
+#   server\Play-Offline.bat -DryRun    start everything, self-test it, clean up (does not launch the game)
 #
 # What it does, all on this PC (127.0.0.1) only:
 #  - gameserver.py on 127.0.0.1:5200 (the game connects there because our server list says so).
@@ -27,17 +27,20 @@ param(
 $ErrorActionPreference = 'Stop'
 $Game = [IO.Path]::GetFullPath($Game); $UserDir = [IO.Path]::GetFullPath($UserDir)
 . (Join-Path $PSScriptRoot 'offline_common.ps1')
+Disable-SnowpeakQuickEdit
 if (-not $LogDir) { $LogDir = Join-Path $PSScriptRoot ("logs\" + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')) }
 $logDir = $LogDir
 New-Item -ItemType Directory -Force $logDir, $UserDir | Out-Null
 $log = Join-Path $logDir 'play.log'
-function Log($m) { $line = "$(Get-Date -Format 'HH:mm:ss') $m"; Write-Host $line; Add-Content $log $line }
+$script:problem = $false
+function Log($m) { $line = "$(Get-Date -Format 'HH:mm:ss') $m"; Write-Host $line; Add-Content $log $line; if ($m -match '^(ERROR|WARNING)') { $script:problem = $true } }
 function Status($m) { if ($StatusFile) { try { Set-Content -LiteralPath $StatusFile -Value $m -Encoding UTF8 } catch {} } }
 
 # ---- self-elevation: the hosts-file step needs admin. Relaunch this same file elevated, with absolute paths
-#      (an elevated window starts in C:\Windows\System32), and keep that window open at the end.
+#      (an elevated window starts in C:\Windows\System32); that window closes by itself after the cleanup and stays
+#      open only after an error or a warning, or a dry run.
 if (-not (Test-SnowpeakAdmin)) {
-    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass') + $(if ($Quiet) { @('-WindowStyle', 'Hidden') } else { @('-NoExit') }) +
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass') + $(if ($Quiet) { @('-WindowStyle', 'Hidden') } else { @() }) +
                @('-File', "`"$PSCommandPath`"",
                  '-Game', "`"$Game`"", '-UserDir', "`"$UserDir`"", '-Port', $Port, '-ProxyPort', $ProxyPort,
                  '-LogDir', "`"$logDir`"", '-Elevated')
@@ -60,7 +63,7 @@ $procs = @()
 $hostsAdded = $false
 try {
     Log "Snowpeak offline ($(if ($DryRun) {'dry run'} else {'play'})), logs in $logDir"
-    if (-not (Test-SnowpeakAdmin)) { throw 'needs administrator rights for the hosts file: start it with Play-Offline.bat' }
+    if (-not (Test-SnowpeakAdmin)) { throw 'needs administrator rights for the hosts file: start it with Snowpeak.bat' }
     $cleared = Clear-SnowpeakLeftovers
     if ($cleared) { Log "cleanup before start: $cleared leftover(s) from an earlier run stopped (old game copy, server, proxy or hosts lines)" }
     $exe = (Resolve-Path (Join-Path $Game 'Game\Binaries\Win64\Game.exe') -ErrorAction SilentlyContinue).Path
@@ -123,17 +126,45 @@ try {
         if (Test-Path $settings) {
             $out = & $py (Join-Path $PSScriptRoot 'tools\build_art_pak.py') --settings $settings --game $Game 2>&1
             Log ("art: " + ($out | Select-Object -Last 1))
+            # mall pak again after an update of its builder (the event pak reads the mall table)
+            $mall = Join-Path $Game 'Game\Content\Paks\mods\Patch_Snowpeak_Mall-Universal_90_P.pak'
+            $mallTool = Join-Path $PSScriptRoot 'tools\build_mall_pak.py'
+            if ((Test-Path $mall) -and (Get-Item $mallTool).LastWriteTime -gt (Get-Item $mall).LastWriteTime) {
+                $out = & $py $mallTool --settings $settings --game $Game 2>&1
+                Log ("mall pak: " + ($out | Select-Object -Last 2 | Select-Object -First 1))
+            }
             # event pak: the chosen event's content all open, on the real clock (tools\build_event_pak.py)
             Status 'Opening the chosen event...'
             $out = & $py (Join-Path $PSScriptRoot 'tools\build_event_pak.py') --settings $settings --game $Game 2>&1
             foreach ($l in @($out)) { Log ("event pak: " + $l) }
-            # dialogue restore pak (the lines 3.6 cut), built once from your own 3.5 copy if there is one
-            # (games\3.5\ or game_v35\ = partial download with docs\v35_restore_filelist.txt, or a full 3.5 folder)
+            # dialogue restore pak (the lines 3.6 cut), built from your own 3.5 copy if there is one, again after an
+            # update of its builder (games\3.5\ or game_v35\ = partial download with docs\v35_restore_filelist.txt, or a full 3.5 folder)
             $restore = Join-Path $Game 'Game\Content\Paks\mods\Patch_Snowpeak_Restore-Universal_95_P.pak'
-            if ($v35 -and -not (Test-Path $restore)) {
+            $restoreTool = Join-Path $PSScriptRoot 'tools\build_restore_pak.py'
+            if ($v35 -and (-not (Test-Path $restore) -or (Get-Item $restoreTool).LastWriteTime -gt (Get-Item $restore).LastWriteTime)) {
                 Status 'Restoring the cut story lines (first time only)...'
-                $out = & $py (Join-Path $PSScriptRoot 'tools\build_restore_pak.py') --v35 $v35 --settings $settings --game $Game 2>&1
+                $out = & $py $restoreTool --v35 $v35 --settings $settings --game $Game 2>&1
                 Log ("restore pak: " + ($out | Select-Object -First 1) + " / " + ($out | Select-Object -Last 1))
+            }
+            # uncensor pak (outfits, pictures, scenes, dorm and gallery tables 3.6 edited), from your own 3.5 copy;
+            # rebuilt only when missing or made by an older builder, removed when config.json uncensor is off
+            if ($v35) {
+                $uncPak = Join-Path $Game 'Game\Content\Paks\mods\Patch_Snowpeak_Uncensor-WindowsNoEditor_97_P.pak'
+                $uncTool = Join-Path $PSScriptRoot 'tools\build_uncensor_pak.py'
+                if (-not (Test-Path $uncPak)) { Status 'Restoring the uncensored game files (first time only, about a minute)...' }
+                elseif ((Get-Item $uncTool).LastWriteTime -gt (Get-Item $uncPak).LastWriteTime) { Status 'Updating the uncensored game files (once after an update, about a minute)...' }
+                $out = & $py (Join-Path $PSScriptRoot 'tools\build_uncensor_pak.py') --v35 $v35 --game $Game --auto 2>&1
+                Log ("uncensor pak: " + ($out | Select-Object -Last 1))
+            }
+            # wide art pak: the mall's older, narrower bundle pictures widened to the mall's frame (after the uncensor
+            # pak, whose pictures it starts from when that is installed)
+            $out = & $py (Join-Path $PSScriptRoot 'tools\build_wide_art_pak.py') --game $Game --auto 2>&1
+            Log ("wide art pak: " + ($out | Select-Object -Last 1))
+            # AR pak (experimental): the outfits' AR mode on PC without a camera; config.json ar_on_pc
+            $scripts = Join-Path (Split-Path $settings) 'Script'
+            if (Test-Path $scripts) {
+                $out = & $py (Join-Path $PSScriptRoot 'tools\build_ar_pak.py') --scripts $scripts --game $Game --auto 2>&1
+                Log ("AR pak: " + ($out | Select-Object -Last 1))
             }
             # voice pak: original / mixed / new voices (launcher window), from your own 1.4 copy if there is one
             if ($v14) {
@@ -230,6 +261,12 @@ try {
         Start-Sleep -Seconds 2
         while ($more = Get-Process Game -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { $more | ForEach-Object { $_.WaitForExit() }; Start-Sleep 2 }
         Log 'game closed'
+        if ($Quiet -and $StatusFile) {         # show the splash again while cleaning up, so closing is visible
+            Status 'Game closed. Cleaning up...'
+            Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                "`"$(Join-Path $PSScriptRoot 'splash.ps1')`"", '-StatusFile', "`"$StatusFile`"") | Out-Null
+            $script:cleanupSplash = $true
+        }
     }
 } catch {
     Log "ERROR: $($_.Exception.Message)"
@@ -251,4 +288,13 @@ try {
     if ($left.Count -or (Test-SnowpeakHostsPresent)) { Log 'WARNING: something is still active after cleanup, run Stop-Offline.bat' }
     else { Log 'cleanup done: nothing from Snowpeak is running, hosts file restored' }
     Log "logs: $logDir"
+    if ($script:cleanupSplash) {
+        if ($script:problem) { Status 'Cleanup warning: run Stop-Offline.bat to be safe.'; Start-Sleep -Seconds 8 }
+        else { Status 'Everything is stopped and cleaned up.'; Start-Sleep -Seconds 4 }
+        Status 'CLOSE'
+    }
+}
+if ($Elevated -and -not $Quiet) {
+    if ($script:problem -or $DryRun) { Read-Host 'Press Enter to close this window' }
+    else { Write-Host 'Everything is stopped and cleaned up. This window closes in 5 seconds.'; Start-Sleep -Seconds 5 }
 }

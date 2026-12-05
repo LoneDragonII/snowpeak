@@ -383,3 +383,35 @@ def claim_quests(ctx, ids):
         got = _claim(ctx, G_QUEST, int(i), q[int(i)]) if int(i) in q else None
         out += got or []
     return out
+
+G_POP, POP_STEPS = 111, 2200
+WEEKLY_DOT = range(200, 300)
+
+def _list_ids(a):
+    out = []
+    for x in (a or {}).get('tbList') or []:
+        try:
+            out.append(int(x))
+        except (TypeError, ValueError):
+            pass
+    return out
+
+@rpc('AchievementExtend_WeeklyRedDot')
+def weekly_red_dot(ctx, a):
+    """A weekly task's unlock marker was seen: group 8 sid = task id (200-299) set to 1 (client Achievement_Extend.lua)."""
+    for i in _list_ids(a):
+        if i in WEEKLY_DOT and ctx.account.get_attr(G_POINT, i) != 1:
+            ctx.account.set_attr(G_POINT, i, 1); ctx.sync.attr(G_POINT, i, 1); ctx.dirty = True
+    return {}
+
+@rpc('AchievementExtend_RefreshPopFlag')
+def refresh_pop_flag(ctx, a):
+    """Task completion pop-ups shown: bit id % 30 of group 111 sid id // 30 + 1, so each one shows once."""
+    for i in _list_ids(a):
+        sid = i // 30 + 1
+        if i < 0 or sid > POP_STEPS:
+            continue
+        v = ctx.account.get_attr(G_POP, sid) | 1 << (i % 30)
+        if ctx.account.get_attr(G_POP, sid) != v:
+            ctx.account.set_attr(G_POP, sid, v); ctx.sync.attr(G_POP, sid, v); ctx.dirty = True
+    return {}

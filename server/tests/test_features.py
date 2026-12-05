@@ -408,6 +408,9 @@ paid = next(l for l in gamedata.table('challenge/role/level') if l.get('Consume'
 acc.set_attr(GID_PASS, paid['ID'], 1); acc.set_attr(rewards.CURRENCY_GROUP, 15, 12); acc.set_attr(LM.ROLE_GID, LM.ROLE_COUNT + paid['ID'], 0)
 _, sw = call('Role_LevelMoppingUp', {'nID': paid['ID'], 'nMultiple': 1})
 check(sw['tbAward'] and acc.get_attr(rewards.CURRENCY_GROUP, 15) == 12 - paid['Consume'] and acc.get_attr(LM.ROLE_GID, LM.ROLE_COUNT + paid['ID']) == 1, f'role stories: sweeping {paid["ID"]} costs {paid["Consume"]} chips and counts')
+acc.set_attr(LM.ROLE_GID, LM.ROLE_DAY, 0)
+LM.role_daily(Ctx())
+check(acc.get_attr(LM.ROLE_GID, LM.ROLE_COUNT + paid['ID']) == 0, 'role stories: run counts reset on a new day')
 for l in (6001,): acc.set_attr(GID_PASS, l, 0)
 _, te = call('TowerEventChapter_EnterLevel', {'nID': 6001})
 _, ts = call('TowerEventChapter_LevelSettlement', {'nID': 6001, 'nStar': 1})
@@ -664,6 +667,15 @@ cg = next(r for r in rows if r.get('Type') == 10)
 call('RikiLogic_SetCGRikiLoading', {'tbID1': [cg['Id']], 'tbID2': []}); on = RK.has(acc, cg['Id'])
 call('RikiLogic_SetCGRikiLoading', {'tbID1': [], 'tbID2': [cg['Id']]})
 check(on and not RK.has(acc, cg['Id']), 'archive: CG chosen and removed as loading picture')
+check(RK.place(1143) == (5, 23) and RK.place(5109) == (124, 19) and RK.place(3001) == (61, 1),
+      'archive: entry places match the client (riki.lua GetTask: bit = (id % 1000) % 30)')
+role = next(r for r in rows if r.get('Type') == 1 and r.get('Condition'))
+new = Account(os.path.join(os.path.dirname(tmp), 'new.json'), {'Data': {'Pid': 800000099, 'Items': [], 'Attrs': {}}})
+osid = RK.place(role['Id'])[0]
+new.set_attr(103, osid, 1 << (role['Id'] % 30)); new.set_attr(103, osid + 500, 1 << (role['Id'] % 30))
+moved = RK.repair(new)
+check(moved and RK.has(new, role['Id']) and new.get_attr(103, osid) == 1 << RK.place(role['Id'])[1] and RK.repair(new) == 0,
+      f'archive: a bit the old server put at the wrong place is moved once (entry {role["Id"]})')
 
 PF = profile
 card = next(it for it in acc.p['Items'] if (it['Template'] & 0xffff) == 1)

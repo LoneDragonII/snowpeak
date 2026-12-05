@@ -13,7 +13,7 @@ print(r.stdout.strip() or r.stderr.strip())
 os.environ['SNOWPEAK_OVERRIDES'] = ov
 sys.path.insert(0, os.path.join(HERE, '..'))
 from snowpeak import gamedata
-from snowpeak.account import Account, Sync
+from snowpeak.account import Account, Sync, unpack_gdpl
 from snowpeak.handlers import HANDLERS
 fails = 0
 def check(c, m):
@@ -46,6 +46,16 @@ for g in (new, old):
 check(acc.premium() == 1000 - new['Cost2'][1] - old['Cost2'][1], 'Premium deducted for both')
 c = Ctx(); res = HANDLERS['IBLogic_BuyGoods'](c, {'nType': 5, 'nGoodsId': new['GoodsId'], 'nCount': 1, 'nIndex': 2})
 check(res.get('sErr') == 'ui.TxtLimitBuy', 'cannot buy the same outfit twice')
+bundles = [g for g in ib if (g.get('Item') or [0, 0])[:2] == [4, 8]]
+check(bundles and all(str(g.get('EndTime')) == '[209912312359]' for g in bundles), f'every bundle row is permanent ({len(bundles)})')
+b = by_goods.get(1041) or bundles[0]
+acc.set_premium(100000); c = Ctx()
+res = HANDLERS['IBLogic_BuyGoods'](c, {'nType': b.get('Type'), 'nGoodsId': b['GoodsId'], 'nCount': 1, 'nIndex': 1})
+check(res.get('tbGoods') and not res.get('sErr'), f'buy bundle {b["GoodsId"]} {b["Item"][:4]} -> {res}')
+held = {unpack_gdpl(it['Template']) for it in acc.p['Items']}
+check(tuple(b['Item'][:4]) not in held, 'the bundle box was opened at once (nothing left in the bag)')
+box_outfits = {tuple(r['GDPLN'][:4]) for r in gamedata.table('item/box') if r.get('Index') == (gamedata.by_id_gdpl('item/templates/others').get(tuple(b['Item'][:4])) or {}).get('Param1') and r['GDPLN'][0] == 7}
+check(box_outfits and box_outfits <= held, f'the bundle outfit {sorted(box_outfits)} is owned')
 for d in (ov, os.path.dirname(os.path.dirname(fake_game))):
     shutil.rmtree(d, ignore_errors=True)
 print('FAILED' if fails else 'ALL PASSED', fails)

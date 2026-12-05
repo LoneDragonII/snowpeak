@@ -23,7 +23,7 @@ usage: python gameserver.py [--host 127.0.0.1] [--port 5200] [--import <blob.bin
 import argparse, asyncio, base64, glob, json, os, struct, time, zlib
 from snowpeak import pb
 from snowpeak import names
-from snowpeak import battlepass, bosspvp, onlineboss, rewards, config, daily, events, features, gacha, identity, items, profiles, quests, riki, shops, starter
+from snowpeak import battlepass, bosspvp, onlineboss, rewards, config, daily, events, features, gacha, identity, items, mall, profiles, quests, riki, shops, starter
 from snowpeak.account import Account, Sync, new_login
 from snowpeak.handlers import HANDLERS
 
@@ -188,6 +188,13 @@ class Server:
         log(f'ReqLogin -> {p.get("Name")} (pid {p.get("Pid")}, {len(p["Items"])} items)' + (' [new player]' if conn.new_player else ''))
         lctx = Ctx(conn.account, conn.session)                  # quests: day/week resets, login day, untracked done
         quests.on_login(lctx); shops.restock(lctx); features.on_login(lctx)
+        opened = mall.open_auto_boxes(lctx)
+        if opened:
+            log(f'bundle boxes left in the bag opened (a [0, n] entry = Premium refunded for an outfit bought twice): {opened}')
+            lctx.dirty = True
+        if riki.repair(conn.account):
+            log('archive entries moved to their real place (once per save)')
+            lctx.dirty = True
         if riki.backfill(conn.account):
             lctx.dirty = True
         if lctx.dirty:
@@ -338,6 +345,19 @@ class Server:
             conn.account.save()
         return []
 
+    def read_items(self, conn, body):
+        """NtfReadItem (1015) {1 item ids}: items the client has shown (new outfits, profile pictures, weapon skins...).
+        Their read flag (4) is saved, so the "new" marks do not come back at the next login. No reply."""
+        ids = pb.decode(body, {1: ('Ids', 'pu', None)}).get('Ids') or []
+        n = 0
+        for iid in ids if conn.account else []:
+            it = conn.account.item(int(iid))
+            if it and not int(it.get('Flag') or 0) & 4:
+                it['Flag'] = int(it.get('Flag') or 0) | 4; n += 1
+        if n:
+            conn.account.save()
+        return []
+
     def mail(self, conn, op, body):
         """ReqReadMail (11) / ReqMailAttachment (13) / ReqDelMail (15) {1 mail id}: answered like the captured official
         replies, RspReadMail (12) and RspMailAttachment (14) {1 the same id}, RspDelMail (16) empty. Player.MailBox
@@ -370,8 +390,8 @@ class Server:
             return self.reconnect(conn, body)
         if op in (1011, 1012):
             return self.client_attr(conn, op, body)
-        if op == 0x3f7:                                  # NtfReadItem: "seen" marks, nothing to keep
-            return []
+        if op == 0x3f7:
+            return self.read_items(conn, body)
         if op in (11, 13, 15) and conn.account:
             return self.mail(conn, op, body)
         if op in (51, 53) and conn.account:              # ReqRankList / ReqRank: offline the player ranks alone

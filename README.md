@@ -23,7 +23,7 @@ All three are PC builds of the same Steam depot. Only the first is required; the
 | Folder in Snowpeak | Version | Build date | Needed for |
 |---|---|---|---|
 | `games\3.6\` | 3.6 (final) | the last update | everything (required) |
-| `games\3.5\` | 3.5 | 2026-02-28 | earlier dialogue and scenes |
+| `games\3.5\` | 3.5 | 2026-02-28 | earlier dialogue, uncensored outfits, pictures and scenes |
 | `games\1.4\` | 1.4 | 2023-12-19 | original voices, the oldest events |
 
 - **3.6:** your normal installed copy is this version. Copy the whole folder into `games\3.6\` (Steam: Manage →
@@ -36,7 +36,7 @@ All three are PC builds of the same Steam depot. Only the first is required; the
 
   `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -dir games/3.5`
 
-  or only the files Snowpeak reads (about 0.7 GB each), with the file lists in `docs\`:
+  or only the files Snowpeak reads (about 9 GB for 3.5, 0.7 GB for 1.4), with the file lists in `docs\`:
 
   `DepotDownloader -app <app> -depot <depot> -manifest <manifest> -filelist docs/v35_restore_filelist.txt -dir games/3.5`
 
@@ -77,7 +77,7 @@ disk space; your game folder is never changed), extracts the tables and builds t
 shows a small launcher window, asks Windows once for administrator rights (for a temporary hosts-file entry, removed
 when you close the game) and starts the game. Log in as guest or with a local account: nothing is sent anywhere.
 
-`Play-Offline.bat` starts the same thing with a console window; `Stop-Offline.bat` cleans up if something was left
+`server/Play-Offline.bat` starts the same thing with a console window (for testing); `Stop-Offline.bat` cleans up if something was left
 running. `python server/tools/setup_game.py [--game <folder>] [--force]` runs the setup steps one by one.
 
 ## Safety
@@ -121,6 +121,10 @@ All of these are built on your PC from the versions you downloaded yourself; not
 
 - **Earlier dialogue:** with `games\3.5\` in place (see "Versions you need"), lines that were changed in the final
   version are put back from it at the next start.
+- **Uncensored:** the final version edited many files themselves: outfit textures and body shapes, character
+  pictures and animated art, interaction scenes, dorm rooms, and the picture and gallery tables. With `games\3.5\`
+  in place, all of these are put back from 3.5 at the next start (once, about a minute). It follows `uncensor` in
+  `server/config.json`: set it to `false` and the file is removed again.
 - **Earlier voices:** with `games\1.4\` in place, pick **Voices** in the launcher window (new, original or mixed).
 - **The oldest events (experimental):** with the full 1.4 build in `games\1.4\`, events 1-4 are rebuilt from it once,
   at the next start (a few minutes), and can then be picked in the launcher.
@@ -129,6 +133,17 @@ All of these are built on your PC from the versions you downloaded yourself; not
 
 Each extra adds its own `Patch_Snowpeak_*` file in
 `work\v36_run\Game\Content\Paks\mods`; delete that file to undo it.
+
+## Being looked into
+
+- **AR mode on PC:** outfits with an AR set only open their AR mode on phones. We are looking into showing it on PC
+  (without a camera).
+- **Phones (Android):** only the PC version can be played offline for now. Android may come later; iPhone is not
+  realistic (it does not allow a changed app or redirected connections).
+- **More from 3.5:** more of the content the final version changed or removed, restored from your own 3.5 copy.
+
+Known issue: one recruitment voice line was reported in another language than the one set in the game. If you hear
+this, please report which character and which language.
 
 ## Settings (`server/config.json`, optional)
 
@@ -140,6 +155,7 @@ Each extra adds its own `Patch_Snowpeak_*` file in
 | `gold_daily_login` | 480 | recruitment currency on the first login of each day |
 | `gold_first_clear` | 160 | extra recruitment currency for a stage's first clear |
 | `gold_per_clear` | 80 | recruitment currency per stage clear |
+| `uncensor` | true | turns off the game's own censorship switches; with 3.5 in place also restores the earlier dialogue and the files the final version censored |
 | `update_check` | auto | `auto` installs new Snowpeak releases at start, `ask` asks first, `never` turns updates off |
 | `dev_grants_enabled` | false | allows `server/tools/dev_grant.py` (testing only) |
 

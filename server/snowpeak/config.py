@@ -17,7 +17,9 @@ gacha currency earned by playing. Defaults: an outfit every day or two and a pul
                          shown as done for daily/weekly tasks, active event missions and pass missions (true/false)
   uncensor               turn off the game's own censorship switches at login (SKIN_AMEND_SWITCH and the account-date
                          shield): original pictures, scenes and voices (true/false). The cut story lines come back
-                         with the restore pak (tools/build_restore_pak.py, from your own 3.5 copy).
+                         with the restore pak (tools/build_restore_pak.py), the outfits, pictures, scenes,
+                         dorm rooms and gallery tables 3.6 edited with tools/build_uncensor_pak.py (both from your own
+                         3.5 copy).
   quest_untracked_per_day   of those, one-time quests (season-long pass missions, event missions) done per new day
   reply_unknown_calls    calls no handler covers yet get an empty reply instead of none, so screens don't hang (true/false)
   language               the server language sent at login in SettingControl (the official servers sent en_US)
@@ -28,6 +30,7 @@ gacha currency earned by playing. Defaults: an outfit every day or two and a pul
                          forever) or "official" (the table's own dates, which end in December 2026)
   unlimited_goods        shop goods ids whose purchase limit never runs out (the count is cleared after each purchase);
                          default: the logistics shop's talent reroll item (1825), which the game only sold 5 of
+  ar_on_pc               EXPERIMENTAL, off by default: the outfits' AR mode on PC without a camera (tools/build_ar_pak.py)
 dev_grants_enabled: allows server/tools/dev_grant.py to add currency to an account. Testing tool, OFF by default.
 """
 import json, os
@@ -53,6 +56,7 @@ DEFAULTS = {
     'loading_old_pictures': False,
     'boss_rotation': 'random',
     'unlimited_goods': [1825],
+    'ar_on_pc': False,
 }
 PATH = os.environ.get('SNOWPEAK_CONFIG', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config.json'))
 

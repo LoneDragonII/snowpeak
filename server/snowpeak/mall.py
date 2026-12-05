@@ -6,10 +6,15 @@ those are refused. Everything else, including all outfits (Type 5, priced in Mon
 with in-game currency and can therefore be earned by playing.
 Purchase counts: attribute group 26 (IBLogic.BuyGroupId) [goodsId].
 The monthly card (goods Type 2) is opened at once: its box gives the card (rewards.py, monthly card) and its Gold.
+Bundles (box items whose others-template UseMode is 1, e.g. an outfit with its weapon skin) open as soon as they are
+bought, as the official server did: the client shows the box's contents and then the "new outfit" card, which stays
+blank while the outfit is not in the bag. open_auto_boxes opens any such box still held (bought before this fix); an outfit or add-on in it that is already
+owned (bought again on its own while the box sat unopened) is left out and its own purchase refunded.
 IBLogic_ShoppingCart [cmd, ...] buys each cart entry the same way (price column 2, else 1) and replies the list of
 {nGoodsId, tbGoods} bought.
 """
-from . import gamedata, rewards
+from . import gamedata, items, rewards
+from .account import unpack_gdpl
 from .handlers import rpc
 
 BUY_GROUP = 26
@@ -29,6 +34,38 @@ def _open_now(ctx, g, n):
         if r.get('ObtainType') == 'Fix' and len(x) >= 5 and rewards.grant(ctx, x[:4], int(x[4]) * n):
             got.append([*x[:4], int(x[4]) * n])
     return got
+
+def _auto_box(g):
+    o = (rewards.others(tuple(g[:4])) or {}) if g and int(g[0]) == 4 else {}
+    return o.get('LuaType') == 'itembox' and str(o.get('UseMode')) == '1'
+
+def _owned_cosmetics(ctx, g):
+    o = rewards.others(tuple(g[:4])) or {}
+    rows = [r.get('GDPLN') or [] for r in gamedata.table('item/box') if r.get('Index') == o.get('Param1')]
+    return {tuple(x[:4]) for x in rows if len(x) >= 4 and x[0] not in rewards.STACKABLE_GENRES
+            and ctx.account.find_stack(*x[:4])}
+
+def _refund(ctx, g):
+    acc = ctx.account
+    for row in gamedata.table('purchase/ibgoods_oversea'):
+        item, gid = row.get('Item') or [], row.get('GoodsId')
+        bought = acc.get_attr(BUY_GROUP, gid) if gid else 0
+        price = _price(row, 2)
+        if tuple(item[:4]) == tuple(g) and bought > 0 and price and int(price[0]) == 1:
+            rewards.add_premium(ctx, int(price[1]))
+            acc.set_attr(BUY_GROUP, gid, bought - 1); ctx.sync.attr(BUY_GROUP, gid, bought - 1)
+            return int(price[1])
+    return 0
+
+def open_auto_boxes(ctx, only=None):
+    got, refunded = [], 0
+    for it in list(ctx.account.p['Items']):
+        g = unpack_gdpl(it['Template'])
+        if (only is None or tuple(g) == tuple(only)) and _auto_box(g) and int(it.get('Count', 1)) > 0:
+            skip = _owned_cosmetics(ctx, g)
+            refunded += sum(_refund(ctx, x) for x in skip)
+            got += items.open_box(ctx, it, int(it.get('Count', 1)), None, skip) or []
+    return got + ([[0, refunded]] if refunded else [])
 
 def _ib_goods(goods_id):
     return next((g for g in gamedata.table('purchase/ibgoods_oversea') if g.get('GoodsId') == goods_id), None)
@@ -70,6 +107,8 @@ def ib_buy(ctx, a):
     elif len(item) >= 5:
         rewards.grant(ctx, item[:4], item[4] * count)
         got.append([*item[:4], item[4] * count])
+        if _auto_box(item):
+            open_auto_boxes(ctx, item[:4])
     acc.set_attr(BUY_GROUP, gid, bought + count); ctx.sync.attr(BUY_GROUP, gid, bought + count)
     ctx.dirty = True
     return {'tbGoods': got, 'nGoodsId': gid}

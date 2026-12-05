@@ -20,6 +20,8 @@ Permanent modes past the official service: a row that ran over 400 days and was 
 2026 and the end of 2027 (the shutdown; e.g. the roguelike's season list) gets its end moved to LATE, with or without an
 event. Rotating schedules are never re-dated by an event: the weekly Boss Challenge and the challenge tower pick their
 own periods on the server (snowpeak/bosspvp.py, snowpeak/climbtowerlogic.py).
+Open-world area unlock tables (UNLOCK_AT: level_region_control, EndTime = when the area opens) are never re-dated
+either: their past dates mean every area is open; re-dated, the areas would open in 2099.
 Which date is a start and which an end comes from the column (EndTime, CloseEndTime... = end); a cell with several dates
 ({start, end}) keeps that order; conditions (Condition*, CheckEx: account-creation checks) are never touched.
 Tables already changed by other Snowpeak paks (mall, gacha...) are read from those paks, so their changes stay.
@@ -68,6 +70,7 @@ DATE = re.compile(r'(?<!\d)(20[2-3]\d[01]\d[0-3]\d[0-2]\d[0-5]\d)(?!\d)')
 END_COLS = {'endtime', 'offendtime', 'closeendtime', 'popendtime', 'closetime', 'buyendtime', 'saleoffendtime',
             'showendtime', 'end', 'awardendtime', 'noticeendtime', 'awardtime', 'rewardtime'}
 OWN_WINDOW_ONLY = ('gacha/',)
+UNLOCK_AT = ('level_region_control.txt',)
 ROTATING = {'challenge/bosspvp/boss_challenge.txt', 'challenge/climbtower/climb_tower_time.txt'}
 SHUTDOWN_LO, SHUTDOWN_HI, SHUTDOWN_END = '202611010000', '202801010000', '202612310400'
 SKIP_COLS = re.compile(r'(?i)^(condition.*|checkex|limittime|timlyteamrule)$')
@@ -342,7 +345,7 @@ def main():
         if len(lines) < 3 or not lines[0].startswith('xxx_'):
             continue
         hdr = lines[1].split('\t')
-        if rel in ROTATING:
+        if rel in ROTATING or rel.endswith(UNLOCK_AT):
             continue
         t_hi = own_hi if rel.startswith(OWN_WINDOW_ONLY) else hi
         only = None

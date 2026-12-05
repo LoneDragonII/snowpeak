@@ -4,7 +4,9 @@ for Premium (premium currency, earned by playing).
 Why: the mall (Script/Purchase/IBShop.lua) only lists items inside their StartTime-EndTime from the client table
 purchase/ibgoods_oversea.txt. Every outfit's sale window ended long ago, and some outfits were never sold there.
 This pak overrides that one table: existing outfit rows get permanent dates (original price kept), and outfits that
-never had a mall row get one (price by rarity, default 128).
+never had a mall row get one (price by rarity, default 128). Outfit bundles (boxes 4/8: an outfit with its add-ons)
+stay listed too, and so do the Recommended page's outfit and bundle panels (purchase/ibshoptab_oversea.txt rows of
+WidgetType 1 whose tbParam {2, goods...} names only such goods; the client hides a panel once its goods are owned).
 It also overrides item/templates/card_skin.txt: the character wardrobe hides every outfit whose IsShow is 1 unless it
 is owned (client Item/Fashion.lua: bIsShow = IsShow ~= 1), which was how the official game hid outfits that were off
 sale. IsShow is cleared for every outfit, and GetType/GetWay point at the outfit's mall row so the wardrobe shows a
@@ -28,10 +30,12 @@ FOREVER = ('[202001010000]', '[209912312359]')
 PRICE_BY_COLOR = {5: 128, 4: 68}
 DEFAULT_PRICE = 48
 TABLE = 'purchase/ibgoods_oversea.txt'
+TAB_TABLE, RECOMMEND = 'purchase/ibshoptab_oversea.txt', 1
 # outfits (7) and the add-ons sold for them: weapon skins (17), interactive 3D scenes (19), outfit parts (20),
 # phone-call companions (25). Their mall rows get permanent dates; the add-on pages only show an add-on once the
 # matching outfit is owned (client IBLogic.Check*Show).
 COSMETIC_GENRES = {7, 17, 19, 20, 25}
+BUNDLE = (4, 8)
 
 def lua_list(v):
     return '{' + ','.join(str(x) for x in v) + '}'
@@ -66,18 +70,19 @@ def main():
         row[ci[c]] = v
 
     rows = [l.split('\t') for l in lines[2:]]
-    listed, changed, max_gid = set(), 0, 0
+    listed, changed, max_gid, permanent = set(), 0, 0, set()
     for r in rows:
         if len(r) <= ci['Item'] or not cell(r, 'GoodsId').strip().isdigit():
             continue
         max_gid = max(max_gid, int(cell(r, 'GoodsId')))
         item = parse_lua_ints(cell(r, 'Item'))
-        if item and item[0] in COSMETIC_GENRES:
+        if item and (item[0] in COSMETIC_GENRES or tuple(item[:2]) == BUNDLE):
             if item[0] == 7:
                 listed.add(tuple(item[:4]))
             for c, v in (('StartTime', FOREVER[0]), ('EndTime', FOREVER[1]), ('ShowStartTime', FOREVER[0]), ('ShowEndTime', FOREVER[1])):
                 setc(r, c, v)
             changed += 1
+            permanent.add(int(cell(r, 'GoodsId')))
 
     # the outfit table, from the same Settings folder
     sk_lines = open(os.path.join(a.settings, 'item', 'templates', 'card_skin.txt'), encoding='utf-8-sig').read().splitlines()
@@ -132,6 +137,22 @@ def main():
         sk_all[n] = '\t'.join(v)
     sk_data = (b'\xef\xbb\xbf' if sk_bom else b'') + sk_nl.join(sk_all).encode('utf-8')
 
+    tab_raw = open(os.path.join(a.settings, *TAB_TABLE.split('/')), 'rb').read()
+    tab_text = tab_raw.decode('utf-8-sig')
+    tab_nl = '\r\n' if '\r\n' in tab_text else '\n'
+    tab_all = tab_text.split(tab_nl)
+    tc = {c: i for i, c in enumerate(tab_all[1].split('\t'))}
+    panels = 0
+    for n in range(2, len(tab_all)):
+        v = tab_all[n].split('\t')
+        if len(v) <= max(tc['tbParam'], tc['EndTime']) or v[tc['WidgetType']].strip() != str(RECOMMEND):
+            continue
+        param = parse_lua_ints(v[tc['tbParam']])
+        if len(param) >= 2 and param[0] == 2 and all(g in permanent for g in param[1:]):
+            v[tc['StartTime']], v[tc['EndTime']] = FOREVER
+            tab_all[n] = '\t'.join(v); panels += 1
+    tab_data = (b'\xef\xbb\xbf' if tab_raw.startswith(b'\xef\xbb\xbf') else b'') + tab_nl.join(tab_all).encode('utf-8')
+
     import tempfile
     pak_dir = os.path.join(tempfile.mkdtemp(), 'mods') if a.dry_run else os.path.join(a.game, 'Game', 'Content', 'Paks', 'mods')
     if not a.dry_run:
@@ -144,7 +165,7 @@ def main():
     pak = os.path.join(pak_dir, PAK_NAME)
     if os.path.exists(pak) and os.path.islink(pak):
         sys.exit('refusing to overwrite a link')
-    files = {'purchase/ibgoods_oversea.txt': data, 'item/templates/card_skin.txt': sk_data}
+    files = {'purchase/ibgoods_oversea.txt': data, 'item/templates/card_skin.txt': sk_data, TAB_TABLE: tab_data}
     size = write_pak(pak, '../../../Game/Content/Settings/', files)
 
     # verify by reading it back with the project's pak reader
@@ -172,8 +193,9 @@ def main():
     os.remove(tmp_txt)
 
     print(f'{"DRY RUN " if a.dry_run else ""}wrote {pak} ({size} bytes); {verified}')
-    print(f'outfit and add-on rows made permanent: {changed}; outfits newly listed: {len(added)} '
-          f'(prices: {sorted({p for _, _, p in added})}); wardrobe: {shown} outfits unhidden; server overrides: {ov}')
+    print(f'outfit, add-on and bundle rows made permanent: {changed}; outfits newly listed: {len(added)} '
+          f'(prices: {sorted({p for _, _, p in added})}); wardrobe: {shown} outfits unhidden; recommended panels kept: {panels}; '
+          f'server overrides: {ov}')
     print('remove the mod: delete that .pak file' + ('' if a.dry_run else
           ' and server/data/overrides/purchase/ibgoods_oversea.json + item/templates/card_skin.json'))
 

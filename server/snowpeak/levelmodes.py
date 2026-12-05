@@ -62,7 +62,7 @@ def role_daily(ctx):
     if acc.get_attr(ROLE_GID, ROLE_DAY) == _today():
         return
     acc.set_attr(ROLE_GID, ROLE_DAY, _today())
-    for k in [k for k in acc.p['Attrs'] if int(k) >> 16 == ROLE_GID and ROLE_COUNT < (int(k) & 0xffff) < ROLE_DAY]:
+    for k in [k for k in acc.p['Attrs'] if int(k) >> 16 == ROLE_GID and (int(k) & 0xffff) > ROLE_COUNT]:
         acc.set_attr(ROLE_GID, int(k) & 0xffff, 0); ctx.sync.attr(ROLE_GID, int(k) & 0xffff, 0)
     limit = next((int(r['Num']) for r in gamedata.table('challenge/role/chapter_role') if r.get('Num') and not r.get('ID')), 0)
     sid = ROLE_CASH * 2 + 1

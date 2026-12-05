@@ -61,7 +61,7 @@ def _give(ctx, x):
         return list(g) + [n]
     return list(g) + [n] if rewards.grant(ctx, g, n) else None
 
-def open_box(ctx, it, count, select):
+def open_box(ctx, it, count, select, skip=()):
     import random
     from . import gamedata
     o = _template(unpack_gdpl(it['Template'])) or {}
@@ -87,7 +87,7 @@ def open_box(ctx, it, count, select):
                 if r.get('ObtainType') == 'Prob' and random.randint(1, 10000) <= int(r.get('Weight') or 0):
                     picks.append(list(r['GDPLN']))
     consume(ctx, it, count)
-    out = [g for g in (_give(ctx, p) for p in picks) if g]
+    out = [g for g in (_give(ctx, p) for p in picks if tuple(p[:4]) not in skip) if g]
     return out
 
 @rpc('Item_OpenBox')

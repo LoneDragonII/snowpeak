@@ -9,7 +9,8 @@ matching translations (Settings/all_language/dialogue/...) and the plot scenes t
   - the 9 loading pictures of event 35 that 3.6 deleted (their resource rows are still in 3.6) and 3.5's startup
     pictures pic_loading_download_029-038; the list of files in the pak goes to mods/Snowpeak_Restore_files.txt so
     build_art_pak.py adds them to the loading rotation.
-Only episodes where 3.6 removed lines are touched. Nothing is downloaded and nothing from the game ships with
+Only episodes where 3.6 removed lines are touched, and the personal-file and relationship episodes (folders ending in
+PF or RM) where 3.6 only reworded lines. Nothing is downloaded and nothing from the game ships with
 Snowpeak: the 3.5 files come from your own copy (a full 3.5 install, or the partial download of only these files).
 
 usage: python tools/build_restore_pak.py --v35 <3.5 game folder> --settings <extracted 3.6 Settings> --game <run copy>
@@ -27,6 +28,7 @@ LIST_NAME = 'Snowpeak_Restore_files.txt'
 PICTURES = ('UI/Picture/Dialogue/pic_loading_dlc35', 'UI/Iterative/Picture/Dialogue/pic_loading_dlc35') + tuple(
     f'Startup/UI/Picture/pic_loading_download_{n:03d}.' for n in range(29, 39))
 MOUNT = '../../../Game/Content/'
+PRIVATE = re.compile(r'(PF|RM)$')
 
 def pak_files(game, prefixes, skip_mods=True):
     """{'Settings/...' or 'Blueprints/...': (pak, key)} from a game folder's paks; patches (_N_P) win, in order."""
@@ -115,8 +117,8 @@ def main():
         if len(o_lines) < 3 or len(n_lines) < 2:
             continue
         lines, restored, changed = merge(o_lines, n_lines)
-        if not restored:
-            continue                                     # only episodes 3.6 cut lines from
+        if not restored and not (changed and PRIVATE.search(rel.rsplit('/', 2)[-2])):
+            continue
         files[rel] = ((b'\xef\xbb\xbf' if n_bom else b'') + n_nl.join(lines).encode('utf-8') + n_nl.encode())
         episode = os.path.splitext(os.path.basename(rel))[0]
         tr = 'Settings/all_language/' + rel[len('Settings/'):]
