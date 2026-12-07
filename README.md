@@ -24,7 +24,7 @@ them on your own PC: the run copy, the tables and every mod pak.
 
 All three are PC builds of the same Steam depot. Only the first is required; the other two unlock the optional extras.
 
-| Folder in Snowpeak | Version | Build date | Needed for |
+| Folder in Snowpeak | Version | Built (inside the manifest) | Needed for |
 |---|---|---|---|
 | `games\3.6\` | 3.6 (final) | the last update | everything (required) |
 | `games\3.5\` | 3.5 | 2026-02-28 | earlier dialogue, uncensored outfits, pictures and scenes |
@@ -57,9 +57,16 @@ Snowpeak never sees your login: DepotDownloader talks to Steam directly.
    You can also see it in Steam: your game's folder `steamapps` has a file `appmanifest_<app>.acf`.
 2. **Depot ID** (`<depot>`): open the **Depots** tab and take the game's main Windows content depot (the large one,
    tens of GB, not a language or soundtrack depot).
-3. **Manifest ID** (`<manifest>`): click that depot, open its **Manifests** tab and take the manifest whose date
-   matches the build date in the table above: **2026-02-28 for 3.5**, **2023-12-19 for 1.4**. Each version has its
-   own manifest; the app and depot numbers are the same for both.
+3. **Manifest ID** (`<manifest>`): click that depot and open its **Manifests** tab. SteamDB lists the date each
+   version went live, which can be a few days after the build date in the table above:
+   - **1.4:** the **oldest** manifest in the list (SteamDB shows 2023-12-25; it was built 2023-12-19).
+   - **3.5:** the first manifest SteamDB lists **on or just after 2026-02-28**.
+
+   Each version has its own manifest; the app and depot numbers are the same for both.
+4. **Check it before the big download:** add `-manifest-only` to the command in step 2 and run it. DepotDownloader
+   then only writes a small text file (`manifest_<depot>_<manifest>.txt`) whose third line reads
+   `Manifest ID / date : <manifest> / <date>`. The date must be **12/19/2023** for 1.4 and **02/28/2026** for 3.5. If
+   it is, run the same command again without `-manifest-only`.
 
 **Step 2: download** into Snowpeak's `games` folder (run from the Snowpeak folder; replace `<you>` with your Steam
 account name; DepotDownloader asks for your password and Steam Guard code):
