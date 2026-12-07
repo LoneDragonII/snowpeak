@@ -1,9 +1,11 @@
-# Snowpeak: offline server emulator for game preservation
+# Snowpeak: offline server for a certain gacha game
 
-**Snowpeak** is a free, open-source local server emulator (a private server that runs only on your own PC) for a
-certain anime third-person shooter, written for preservation and research. The unmodified PC client of the game's
-final version connects to Snowpeak on your own PC, so the game can be played fully offline after its official
-servers shut down: story, events, outfits, recruitment and your own saved account, with no internet connection.
+**Snowpeak** is a free, open-source offline server for a certain gacha game (an anime third-person shooter), made
+for preservation. It runs only on your own PC. The unmodified PC client of the game's final version connects to it,
+so you can play fully offline: story, events, outfits, recruitment and your own saved account, with no internet
+connection.
+
+Snowpeak is made for that one game only. It is not a general tool and does not work with any other game.
 
 Snowpeak on GitHub: [LoneDragonII/snowpeak](https://github.com/LoneDragonII/snowpeak) ·
 [latest release](https://github.com/LoneDragonII/snowpeak/releases/latest)
