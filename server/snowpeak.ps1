@@ -43,12 +43,16 @@ try {
             Fail "Put your own game folder (final 3.6 version) here first:`n`n$(Join-Path $root 'games\3.6')`n`n(the folder that contains Game and Engine, from your own Steam download; older versions go next to it in games\3.5 and games\1.4). Then run Snowpeak.bat again."
         }
         Status 'First run: setting up from your game files (about a minute)...'
-        & $py (Join-Path $root 'server\tools\setup_game.py') 2>&1 | ForEach-Object {
-            $l = "$_"
-            if ($l -like 'STEP *') { Status ('Setup ' + $l.Substring(5)) }
-            elseif ($l -like 'ERROR*') { Fail ("Setup failed: " + $l.Substring(6)) }
+        $setupLog = Join-Path $root 'server\logs\setup.log'
+        New-Item -ItemType Directory -Force (Split-Path $setupLog) | Out-Null
+        $lines = Invoke-SnowpeakNative { & $py (Join-Path $root 'server\tools\setup_game.py') } | ForEach-Object {
+            $_
+            if ($_ -like 'STEP *') { Status ('Setup ' + $_.Substring(5)) }
         }
-        if (-not (Test-Path $setup)) { Fail 'Setup did not finish. Run Snowpeak.bat again; if it keeps failing, see server\data for details.' }
+        Set-Content -LiteralPath $setupLog -Value $lines -Encoding UTF8
+        $err = @($lines | Where-Object { $_ -like 'ERROR*' }) | Select-Object -Last 1
+        if ($err) { Fail ("Setup failed: " + $err.Substring(6)) }
+        if (-not (Test-Path $setup)) { Fail ("Setup did not finish:`n`n" + (($lines | Select-Object -Last 4) -join "`n") + "`n`nFull details: $setupLog") }
     }
 
     # 3. player data: an account saved with Save-My-Account.bat (or already played), or a new account
@@ -64,5 +68,5 @@ try {
     Status 'Asking Windows for administrator rights...'
     & (Join-Path $PSScriptRoot 'play_offline.ps1') -Quiet -StatusFile $status
 } catch {
-    Fail "Snowpeak stopped: $($_.Exception.Message)"
+    Fail "Snowpeak stopped: $($_.Exception.Message)`n`nDetails are in the newest folder under $(Join-Path $root 'server\logs')."
 }

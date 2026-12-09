@@ -43,7 +43,9 @@ $git = $null
 if (Test-Path (Join-Path $Root '.git')) {
     $git = (Get-Command git -ErrorAction SilentlyContinue).Source
     $origin = ''
+    $ErrorActionPreference = 'Continue'
     if ($git) { $origin = (& $git -C $Root remote get-url origin 2>$null | Out-String).Trim() }
+    $ErrorActionPreference = 'Stop'
     if (-not $TestZip -and ($origin -notmatch "github\.com[/:]$([regex]::Escape($Repo))(\.git)?/?$")) { return $false }
 }
 
@@ -72,7 +74,9 @@ if ($mode -eq 'ask' -and -not (Ask "Snowpeak $latest is available (you have $cur
 }
 
 if ($git -and -not $TestZip) {
-    $out = (& $git -C $Root pull --ff-only -q 2>&1 | Out-String).Trim()
+    $ErrorActionPreference = 'Continue'
+    $out = (& $git -C $Root pull --ff-only -q 2>&1 | ForEach-Object { "$_" } | Out-String).Trim()
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) {
         Say "Snowpeak $latest is available, but your copy has changes of its own, so git could not update it:`n`n$out`n`nSnowpeak starts as it is."
         return $false

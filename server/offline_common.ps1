@@ -21,6 +21,10 @@ $SnowpeakHostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $SnowpeakBegin = '# >>> snowpeak offline (added by Play-Offline.bat, removed automatically)'
 $SnowpeakEnd = '# <<< snowpeak offline'
 
+function Invoke-SnowpeakNative([scriptblock]$Cmd) {
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & $Cmd 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $eap }
+}
 function Test-SnowpeakAdmin {
     ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
@@ -151,13 +155,13 @@ function Get-SnowpeakPython([string]$Title = 'Snowpeak') {
         [void][Windows.Forms.MessageBox]::Show('Python 3.11 or newer is needed (an older one is installed). Install a newer Python from https://www.python.org/downloads/.', $Title)
         return $null
     }
-    & $py -c "import cryptography, mitmproxy" 2>$null
+    Invoke-SnowpeakNative { & $py -c "import cryptography, mitmproxy" } | Out-Null
     if ($LASTEXITCODE -ne 0) {
         $msg = "Snowpeak needs two Python packages, downloaded once from the Python Package Index (pypi.org) with pip:`n`n" +
                " - cryptography: to read the game's files on this PC`n - mitmproxy: the local web responder that answers the game on this PC`n`n" +
                "They are installed for your Windows user only (pip install --user). Download and install them now?"
         if ([Windows.Forms.MessageBox]::Show($msg, $Title, 'YesNo', 'Question') -ne 'Yes') { return $null }
-        $out = & $py -m pip install --user --quiet cryptography mitmproxy 2>&1
+        $out = Invoke-SnowpeakNative { & $py -m pip install --user --quiet cryptography mitmproxy }
         if ($LASTEXITCODE -ne 0) {
             [void][Windows.Forms.MessageBox]::Show("Installing the Python packages failed:`n`n$(($out | Select-Object -Last 8) -join "`n")", $Title)
             return $null

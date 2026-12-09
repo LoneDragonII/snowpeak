@@ -112,30 +112,30 @@ try {
     $v36 = & $oldCopy @('games\3.6', 'game')
     if (-not $DryRun -and $v14 -and $v36 -and (Test-Path $settings) -and -not (Test-Path $legacy)) {
         Status 'Rebuilding events 1-4 from your 1.4 copy (first time only, a few minutes)...'
-        $out = & $py (Join-Path $PSScriptRoot 'tools\build_legacy_ui_pak.py') --v14 $v14 --v36 $v36 --settings $settings --game $Game 2>&1
+        $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_legacy_ui_pak.py') --v14 $v14 --v36 $v36 --settings $settings --game $Game }
         Log ("legacy pak: " + ($out | Select-Object -First 1) + " / " + ($out | Select-Object -Last 1))
     }
 
     Status 'Choose an event...'
     if (-not $DryRun) {     # event window: which past event is live (tools\pick_event.py; applies at login)
-        $art = & $py (Join-Path $PSScriptRoot 'tools\build_event_art.py') --game $Game 2>&1
+        $art = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_event_art.py') --game $Game }
         Log ("event pictures: " + ($art | Select-Object -Last 1))
         try { Log (& (Join-Path $PSScriptRoot 'event_picker.ps1') -Python $py) }
         catch { Log "event window failed ($($_.Exception.Message)); keeping the current event" }
         # art pak: a random login background each start + every loading picture (tools\build_art_pak.py)
         if (Test-Path $settings) {
-            $out = & $py (Join-Path $PSScriptRoot 'tools\build_art_pak.py') --settings $settings --game $Game 2>&1
+            $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_art_pak.py') --settings $settings --game $Game }
             Log ("art: " + ($out | Select-Object -Last 1))
             # mall pak again after an update of its builder (the event pak reads the mall table)
             $mall = Join-Path $Game 'Game\Content\Paks\mods\Patch_Snowpeak_Mall-Universal_90_P.pak'
             $mallTool = Join-Path $PSScriptRoot 'tools\build_mall_pak.py'
             if ((Test-Path $mall) -and (Get-Item $mallTool).LastWriteTime -gt (Get-Item $mall).LastWriteTime) {
-                $out = & $py $mallTool --settings $settings --game $Game 2>&1
+                $out = Invoke-SnowpeakNative { & $py $mallTool --settings $settings --game $Game }
                 Log ("mall pak: " + ($out | Select-Object -Last 2 | Select-Object -First 1))
             }
             # event pak: the chosen event's content all open, on the real clock (tools\build_event_pak.py)
             Status 'Opening the chosen event...'
-            $out = & $py (Join-Path $PSScriptRoot 'tools\build_event_pak.py') --settings $settings --game $Game 2>&1
+            $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_event_pak.py') --settings $settings --game $Game }
             foreach ($l in @($out)) { Log ("event pak: " + $l) }
             # dialogue restore pak (the lines 3.6 cut), built from your own 3.5 copy if there is one, again after an
             # update of its builder (games\3.5\ or game_v35\ = partial download with docs\v35_restore_filelist.txt, or a full 3.5 folder)
@@ -143,7 +143,7 @@ try {
             $restoreTool = Join-Path $PSScriptRoot 'tools\build_restore_pak.py'
             if ($v35 -and (-not (Test-Path $restore) -or (Get-Item $restoreTool).LastWriteTime -gt (Get-Item $restore).LastWriteTime)) {
                 Status 'Restoring the cut story lines (first time only)...'
-                $out = & $py $restoreTool --v35 $v35 --settings $settings --game $Game 2>&1
+                $out = Invoke-SnowpeakNative { & $py $restoreTool --v35 $v35 --settings $settings --game $Game }
                 Log ("restore pak: " + ($out | Select-Object -First 1) + " / " + ($out | Select-Object -Last 1))
             }
             # uncensor pak (outfits, pictures, scenes, dorm and gallery tables 3.6 edited), from your own 3.5 copy;
@@ -153,23 +153,23 @@ try {
                 $uncTool = Join-Path $PSScriptRoot 'tools\build_uncensor_pak.py'
                 if (-not (Test-Path $uncPak)) { Status 'Restoring the uncensored game files (first time only, about a minute)...' }
                 elseif ((Get-Item $uncTool).LastWriteTime -gt (Get-Item $uncPak).LastWriteTime) { Status 'Updating the uncensored game files (once after an update, about a minute)...' }
-                $out = & $py (Join-Path $PSScriptRoot 'tools\build_uncensor_pak.py') --v35 $v35 --game $Game --auto 2>&1
+                $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_uncensor_pak.py') --v35 $v35 --game $Game --auto }
                 Log ("uncensor pak: " + ($out | Select-Object -Last 1))
             }
             # wide art pak: the mall's older, narrower bundle pictures widened to the mall's frame (after the uncensor
             # pak, whose pictures it starts from when that is installed)
-            $out = & $py (Join-Path $PSScriptRoot 'tools\build_wide_art_pak.py') --game $Game --auto 2>&1
+            $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_wide_art_pak.py') --game $Game --auto }
             Log ("wide art pak: " + ($out | Select-Object -Last 1))
             # AR pak (experimental): the outfits' AR mode on PC without a camera; config.json ar_on_pc
             $scripts = Join-Path (Split-Path $settings) 'Script'
             if (Test-Path $scripts) {
-                $out = & $py (Join-Path $PSScriptRoot 'tools\build_ar_pak.py') --scripts $scripts --game $Game --auto 2>&1
+                $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_ar_pak.py') --scripts $scripts --game $Game --auto }
                 Log ("AR pak: " + ($out | Select-Object -Last 1))
             }
             # voice pak: original / mixed / new voices (launcher window), from your own 1.4 copy if there is one
             if ($v14) {
                 Status 'Setting up the voices...'
-                $out = & $py (Join-Path $PSScriptRoot 'tools\build_voice_pak.py') --old $v14 --game $Game 2>&1
+                $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_voice_pak.py') --old $v14 --game $Game }
                 foreach ($l in @($out)) { Log ("voice pak: " + $l) }
             } else {
                 Log 'voice pak: no 1.4 copy (games\1.4), original voices not available'

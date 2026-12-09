@@ -51,7 +51,7 @@ Continue?
         $pick = New-Object Windows.Forms.FolderBrowserDialog
         $pick.Description = 'Your game folder (the one with Game\ and Engine\ inside)'
         if ($pick.ShowDialog() -ne 'OK') { return }
-        $out = & $py (Join-Path $PSScriptRoot 'snowpeak\names.py') --game $pick.SelectedPath 2>&1
+        $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'snowpeak\names.py') --game $pick.SelectedPath }
         Update-SnowpeakNames
         if (-not $SnowpeakServerListHosts.Count) { Say "That folder doesn't look like the game: $(($out | Select-Object -Last 1))"; return }
     }
