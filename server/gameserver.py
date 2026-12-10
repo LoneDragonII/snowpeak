@@ -188,6 +188,7 @@ class Server:
         log(f'ReqLogin -> {p.get("Name")} (pid {p.get("Pid")}, {len(p["Items"])} items)' + (' [new player]' if conn.new_player else ''))
         lctx = Ctx(conn.account, conn.session)                  # quests: day/week resets, login day, untracked done
         quests.on_login(lctx); shops.restock(lctx); features.on_login(lctx)
+        gacha.exchange_refresh(lctx)
         opened = mall.open_auto_boxes(lctx)
         if opened:
             log(f'bundle boxes left in the bag opened (a [0, n] entry = Premium refunded for an outfit bought twice): {opened}')

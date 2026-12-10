@@ -23,10 +23,13 @@ Reply (captured official): {"tbAwards": [[g,d,p,l]...], "tbNew": [award index (1
 History: Player.GachaRecords {banner: [{nTime, nId, nOrder, tbGDPL}]} (last 200 per banner), served for ReqRecord
 (op 25, "GACHA_<banner>") as RspRecord (op 26, repeated JSON strings) by gameserver.py.
 Exchanges (official): Item_Exchange {tbGDPLN} buys tickets with the currency in item/exchange (Gold 160 each);
-Cash_Exchange {nExhcangeCash, nCost, nExhcangTarget} turns Premium into Gold 1:1.
+Cash_Exchange {nExhcangeCash, nCost, nExhcangTarget} turns Premium into Gold 1:1, and Gold into stamina (target 4) or
+Silver (target 3) at the price of today's next purchase in cash/vigor_exchange or cash/silver_exchange (Times, Cost,
+Vigor/Silver); attribute 70/1 and 70/2 count today's purchases (reset at 04:00, at login and before each purchase;
+server-only Player key ExchangeDay holds the reset day).
 """
 import json, random
-from . import gamedata, rewards
+from . import clock, gamedata, rewards
 from .account import pack_gdpl
 from .handlers import rpc
 
@@ -342,11 +345,53 @@ def item_exchange(ctx, a):
     ctx.dirty = True
     return None
 
+EXCHANGE_GID = 70
+EXCHANGES = {4: (1, 'cash/vigor_exchange', 'Vigor'), 3: (2, 'cash/silver_exchange', 'Silver')}
+GOLD_SID, SILVER_SID = 5, 7
+
+def _exchange_day():
+    return clock.dt(clock.now() - 4 * 3600).strftime('%Y-%m-%d')
+
+def exchange_refresh(ctx):
+    acc = ctx.account
+    day = _exchange_day()
+    if acc.p.get('ExchangeDay') == day:
+        return
+    acc.p['ExchangeDay'] = day
+    for sid, _, _ in EXCHANGES.values():
+        if acc.get_attr(EXCHANGE_GID, sid):
+            acc.set_attr(EXCHANGE_GID, sid, 0); ctx.sync.attr(EXCHANGE_GID, sid, 0)
+    ctx.dirty = True
+
+def _buy_with_gold(ctx, dst):
+    sid, tbl, col = EXCHANGES[dst]
+    exchange_refresh(ctx)
+    acc = ctx.account
+    times = acc.get_attr(EXCHANGE_GID, sid) + 1
+    row = next((r for r in gamedata.table(tbl) if int(r.get('Times') or 0) == times), None)
+    if not row:
+        return {'sErr': 'tip.exchange_invaild'}
+    cost, gain = int(row.get('Cost') or 0), int(row.get(col) or 0)
+    have = acc.get_attr(rewards.CURRENCY_GROUP, GOLD_SID)
+    if have < cost:
+        return {'sErr': 'tip.cash_not_enough'}
+    acc.set_attr(rewards.CURRENCY_GROUP, GOLD_SID, have - cost); ctx.sync.attr(rewards.CURRENCY_GROUP, GOLD_SID, have - cost)
+    if dst == 4:
+        rewards.set_vigor(ctx, rewards.vigor(ctx) + gain)
+    else:
+        v = acc.get_attr(rewards.CURRENCY_GROUP, SILVER_SID) + gain
+        acc.set_attr(rewards.CURRENCY_GROUP, SILVER_SID, v); ctx.sync.attr(rewards.CURRENCY_GROUP, SILVER_SID, v)
+    acc.set_attr(EXCHANGE_GID, sid, times); ctx.sync.attr(EXCHANGE_GID, sid, times)
+    ctx.dirty = True
+    return {'nCashType': dst, 'nCount': gain}
+
 @rpc('Cash_Exchange')
 def cash_exchange(ctx, a):
     a = a or {}
     src, dst, n = int(a.get('nExhcangeCash') or 0), int(a.get('nExhcangTarget') or 0), int(a.get('nCost') or 0)
-    if src != 1 or dst != 2 or n <= 0:              # Premium -> Gold, the only exchange the client offers for these
+    if dst in EXCHANGES and src in (2, 8):
+        return _buy_with_gold(ctx, dst)
+    if src != 1 or dst != 2 or n <= 0:
         return {'sErr': 'tip.exchange_invaild'}
     if not rewards.spend_premium(ctx, n):
         return {'sErr': 'tip.gold_not_enough'}
@@ -354,4 +399,4 @@ def cash_exchange(ctx, a):
     v = ctx.account.get_attr(rewards.CURRENCY_GROUP, sid) + n
     ctx.account.set_attr(rewards.CURRENCY_GROUP, sid, v); ctx.sync.attr(rewards.CURRENCY_GROUP, sid, v)
     ctx.dirty = True
-    return None
+    return {'nCashType': 2, 'nCount': n}

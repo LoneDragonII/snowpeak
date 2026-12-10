@@ -52,5 +52,33 @@ c = Ctx(); v0 = rewards.vigor(c)
 r = HANDLERS['VigorBox_Use'](c, {'tbList': [exp['Id']]})
 per = int(rewards.others(unpack_gdpl(exp['Template']))['Param1'])
 check(r == {'tbAward': [[4, per]]} and rewards.vigor(c) == v0 + per, f'VigorBox_Use {r}')
+
+# stamina drinks from rewards go into the bag (UseMode 2), they are not drunk at once
+c = Ctx(); v0 = rewards.vigor(c); before = sum(it.get('Count', 1) for it in vigor_boxes() if it['Template'] == stack['Template'])
+rewards.grant(c, tpl, 3)
+after = sum(it.get('Count', 1) for it in vigor_boxes() if it['Template'] == stack['Template'])
+check(after == before + 3 and rewards.vigor(c) == v0, f'granted drinks kept: {before} -> {after}, stamina {v0} unchanged')
+
+# Gold -> stamina / Silver (Cash_Exchange target 4 / 3): today's price row, counter in attribute 70
+from snowpeak import clock, gacha, gamedata
+c = Ctx(); gacha.exchange_refresh(c)
+acc.set_attr(rewards.CURRENCY_GROUP, 5, 1000)
+for k in (1, 2): acc.set_attr(70, k, 0)
+rows = {int(r['Times']): r for r in gamedata.table('cash/vigor_exchange')}
+v0 = rewards.vigor(c)
+r1 = HANDLERS['Cash_Exchange'](c, {'nExhcangeCash': 2, 'nCost': 30, 'nExhcangTarget': 4})
+r2 = HANDLERS['Cash_Exchange'](c, {'nExhcangeCash': 2, 'nCost': 40, 'nExhcangTarget': 4})
+spent = int(rows[1]['Cost']) + int(rows[2]['Cost']); gained = int(rows[1]['Vigor']) + int(rows[2]['Vigor'])
+check(r1 == {'nCashType': 4, 'nCount': int(rows[1]['Vigor'])} and r2 is not None, f'stamina bought twice: {r1} {r2}')
+check(rewards.vigor(c) == v0 + gained and acc.get_attr(rewards.CURRENCY_GROUP, 5) == 1000 - spent, f'stamina +{gained}, Gold -{spent}')
+check(acc.get_attr(70, 1) == 2 and c.sync.core.get('2') == v0 + gained, 'purchase counter 2, stamina synced')
+s0 = acc.get_attr(rewards.CURRENCY_GROUP, 7); srow = next(r for r in gamedata.table('cash/silver_exchange') if int(r['Times']) == 1)
+r = HANDLERS['Cash_Exchange'](c, {'nExhcangeCash': 2, 'nCost': 10, 'nExhcangTarget': 3})
+check(acc.get_attr(rewards.CURRENCY_GROUP, 7) == s0 + int(srow['Silver']) and acc.get_attr(70, 2) == 1, f'Silver bought: {r}')
+acc.set_attr(rewards.CURRENCY_GROUP, 5, 0)
+r = HANDLERS['Cash_Exchange'](c, {'nExhcangeCash': 2, 'nCost': 50, 'nExhcangTarget': 4})
+check(isinstance(r, dict) and r.get('sErr') and acc.get_attr(70, 1) == 2, 'no Gold: refused, counter unchanged')
+acc.p['ExchangeDay'] = '2000-01-01'; c = Ctx(); gacha.exchange_refresh(c)
+check(acc.get_attr(70, 1) == 0 and acc.get_attr(70, 2) == 0 and 'ExchangeDay' not in acc.wire_player(), 'new day: counters reset, day key stays server-side')
 print('FAILED' if fails else 'ALL PASSED (items)', fails)
 sys.exit(1 if fails else 0)

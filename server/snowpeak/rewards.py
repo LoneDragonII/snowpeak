@@ -116,8 +116,6 @@ def _grant(ctx, g, count):
         if lt == 'bppoint_box':                                 # battle pass exp
             from . import battlepass
             battlepass.add_exp(ctx, count * int(o.get('Param1') or 1)); return True
-        if lt == 'vigor_box':
-            set_vigor(ctx, vigor(ctx) + count * int(o.get('Param1') or 1)); return True
     if g[0] in STACKABLE_GENRES:
         it = acc.find_stack(*g)
         if it:
