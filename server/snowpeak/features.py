@@ -57,10 +57,10 @@ def dono_duel_check(ctx, a):
 
 def on_login(ctx):
     """Assign the open Dono Duel season at login, so its entry in the event hub is unlocked; the dorm's message
-    activity likewise (house.py), the Climb Tower, Alien Defense, Star Wish and Farm War seasons, the Seven Days day counter and the returning-player event (playerreturn.py,
+    activity likewise and the dorm's daily parts (house.py), the Climb Tower, Alien Defense, Star Wish and Farm War seasons, the Seven Days day counter and the returning-player event (playerreturn.py,
     before this login's time is stored)."""
     from . import aliendefense, climbtower, farmwar, house, sevenday, starwish
-    house.messages_on_login(ctx); climbtower.on_login(ctx); sevenday.on_login(ctx); aliendefense.on_login(ctx)
+    house.messages_on_login(ctx); house.drops_on_login(ctx); house.house_puzzle.on_login(ctx); house.house_life.talk_on_login(ctx); house.level_bonuses(ctx); climbtower.on_login(ctx); sevenday.on_login(ctx); aliendefense.on_login(ctx)
     starwish.on_login(ctx); farmwar.on_login(ctx)
     from . import fishing, levelmodes, vircapture
     fishing.on_login(ctx); vircapture.on_login(ctx); levelmodes.role_daily(ctx)

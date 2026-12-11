@@ -69,7 +69,7 @@ try:
     a = Account.load(os.path.join(data, 'accounts', f'{r["Data"]["Pid"]}.json'))
     check(len(a.p['Items']) == len(r['Data']['Items']), 'saved account matches the login reply')
     # server list rewrite (reverse mode, mitmproxy 12: pretty_host is the reverse target, the name comes from TLS)
-    servers = [{'platform': 'PC', 'version': '3.6.0', 'host': '162.62.116.156', 'port': 5200}]
+    servers = [{'platform': 'PC', 'version': '3.6.0', 'host': '192.0.2.10', 'port': 5200}]
     export_addon.fetch_real = lambda host, path: (200, json.dumps(servers).encode())
     class F:
         class request:
@@ -79,7 +79,7 @@ try:
         response = None
     export_addon.SnowpeakExport().request(F)
     out = json.loads(F.response.content)
-    check(out[0]['host'] == '127.0.0.1' and out[0]['port'] == 15311 and export_addon._upstream['addr'] == ('162.62.116.156', 5200),
+    check(out[0]['host'] == '127.0.0.1' and out[0]['port'] == 15311 and export_addon._upstream['addr'] == ('192.0.2.10', 5200),
           f'server list: game server swapped for the relay, real one remembered {out}')
     # the first local (guest) login on this PC takes over the exported account
     import base64

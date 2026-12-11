@@ -13,7 +13,7 @@
   pic_loading_download_039-044, loaded directly at startup (redirects don't reach them); this pak replaces those six
   files with random older download pictures whose names have the same length, renamed in place in the name table
   (the engine does not check the name hashes of cooked packages). They go in their own pak, _101_P, above the
-  uncensor mods at _100_P (Xpand's 2D pak carries pic_loading_download_040, which would otherwise win). (every launch another set).
+  uncensor mods at _100_P (such a mod may carry pic_loading_download_040, which would otherwise win). (every launch another set).
 - Startup screen: Startup/Settings/login.txt names one patch's startup picture, login scene and theme (3.6's names
   pic_login_dlc25_01, which 3.6 does not have); this pak picks a random patch's picture (pic_login_dlcNN_01, every patch
   still in the game) with its theme music, and the login scene chosen above.

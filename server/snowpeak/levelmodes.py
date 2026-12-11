@@ -29,7 +29,7 @@ def _enter(ctx, a, kind, look):
     mult = max(1, int(a.get('nMultiple') or 1))
     cost = sum((lv.get('ConsumeVigor') or [0, 0])[:2]) * mult
     if rewards.vigor(ctx) < cost:
-        return {'sErr': 'tip.vigor_not_enough'}
+        return {'sErr': 'error.vigor_not_enough'}
     seed = _new_seed()
     ctx.session['level'] = {'kind': kind, 'id': lv['ID'], 'seed': seed, 'mult': mult, 'team': a.get('nTeamID')}
     return {'nSeed': seed}
@@ -243,6 +243,21 @@ def rep_diff_select(ctx, a):
 
 @rpc('Repression_ChangeFormation')
 def rep_formation(ctx, a):
+    """The team the client keeps as current (13..27): a trial card as [id, 0, 0, 0, 0], an own card with its weapon
+    and support items, like a recorded team."""
+    acc = ctx.account
+    form = (a or {}).get('tbFormation') if isinstance(a, dict) else None
+    for i in range(3):
+        e = form[i] if isinstance(form, list) and i < len(form) and isinstance(form[i], list) else []
+        cid = int(e[0]) if e and isinstance(e[0], (int, float)) else 0
+        row = [cid, 0, 0, 0, 0]
+        card = acc.item(cid) if cid and not (len(e) > 1 and e[1] is True) else None
+        if card:
+            row[1] = acc.slot(card, 4) or 0
+            for j, sl in enumerate((1, 2, 3), 2):
+                row[j] = acc.slot(card, sl) or 0
+        for k, v in enumerate(row):
+            _rep_put(ctx, REP_TMP_TEAM + i * 5 + k, v)
     return {}
 
 @rpc('Repression_Chapter_STAR_AWARD')

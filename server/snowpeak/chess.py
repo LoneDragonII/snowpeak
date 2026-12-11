@@ -7,7 +7,7 @@ Attribute group 12: 0 open chess period, 1 rewards taken (bits), 2 maps entered 
 Richman results pay fan items (5,25,4,1) by rank (AwardMax), up to AwardDayMax a day; votes spend them.
 Missions: the period's Daily / Weekly / Normal activity quests (quests.py).
 """
-import random
+import json, random
 from . import clock, gamedata, rewards
 from .handlers import rpc
 from .features import open_row
@@ -79,6 +79,11 @@ def richman_love_log(ctx, a):
 
 @rpc('ChessLogic_ChangeFormation')
 def chess_formation(ctx, a):
+    """The board team, read back by the client from string attribute 12/51 ([[id, trial?], ...])."""
+    form = (a or {}).get('tbFormation') if isinstance(a, dict) else None
+    if isinstance(form, list):
+        v = json.dumps(form, separators=(',', ':'))
+        ctx.account.set_str_attr(12, 51, v); ctx.sync.str_attr(12, 51, v); ctx.dirty = True
     return {}
 
 @rpc('RichmanLogic_MapSettlement')

@@ -75,7 +75,7 @@ def _break(ctx, it):
     row = _row(it)
     b = int(growth.enh(it).get('Break') or 0)
     if b >= len(break_caps(row)) - 1:
-        return 'tip.already_max_break'
+        return 'tip.girlcard_break_max'
     if b >= max_break_for_account(row, int(ctx.account.p.get('Level') or 1)):
         return 'tip.break_condition_inconformity'
     mats = _break_mats(row, b + 1) or []

@@ -94,7 +94,7 @@ def auto_complete(ctx, a):
     if not q or done(ctx, qid) or not _unlocked(ctx, qid):
         return {'nID': qid, 'bAuto': False}
     if cost and not rewards.spend_vigor(ctx, cost):
-        return {'nID': qid, 'bAuto': False, 'sErr': 'tip.not_enough_vigor'}
+        return {'nID': qid, 'bAuto': False, 'sErr': 'error.vigor_not_enough'}
     _complete(ctx, qid, int(q.get('CheckValue') or 1))
     return {'nID': qid, 'bAuto': True}
 

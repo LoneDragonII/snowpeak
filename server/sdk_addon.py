@@ -12,7 +12,7 @@ Run (in a normal user terminal; local mode redirects only Game.exe, no system pr
 - anything else -> 200 {"code":0,"msg":"ok","data":{}} and a log line
 No request ever goes upstream.
 """
-import base64, csv, json, os, sys
+import hashlib, base64, csv, json, os, sys
 from urllib.parse import urlsplit, parse_qs
 from mitmproxy import http, ctx
 
@@ -24,11 +24,10 @@ GS_HOST = os.environ.get('SNOWPEAK_GS_HOST', '127.0.0.1')
 GS_PORT = int(os.environ.get('SNOWPEAK_GS_PORT', '5200'))
 SDK = names.get('sdk')
 CH = names.get('channel')
-# the login SDK hosts are contacted by IP
-HOST_ALIASES = {'35.247.141.100': SDK, '34.120.242.66': names.get('sdk_data')}
+HOST_ALIASES = {'169347254fc731b0edc5c46ce903ca749984b3bc283c01046975bb9157ec4ebd': SDK, '4aa8604859719b50736878a6f5803f78c3b2067dce7e64af5ebcc0d248cac66c': names.get('sdk_data')}
 
 def norm_host(h):
-    return HOST_ALIASES.get(h, h)
+    return HOST_ALIASES.get(hashlib.sha256(str(h).encode()).hexdigest(), h)
 
 def _public_key():
     try:

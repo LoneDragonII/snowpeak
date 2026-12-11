@@ -120,7 +120,7 @@ def buy_level(ctx, a):
     sid, cost = int(price[0]) * 2 + 1, int(price[1]) * n
     have = ctx.account.get_attr(rewards.CURRENCY_GROUP, sid)
     if n <= 0 or have < cost:
-        return {'sErr': 'tip.not_enough_money'}
+        return {'sErr': 'tip.gold_not_enough'}
     ctx.account.set_attr(rewards.CURRENCY_GROUP, sid, have - cost); ctx.sync.attr(rewards.CURRENCY_GROUP, sid, have - cost)
     _set(ctx, S_EXP, ctx.account.get_attr(GID, S_EXP) + n * int(row.get('ExpStep') or 0))
     ctx.dirty = True

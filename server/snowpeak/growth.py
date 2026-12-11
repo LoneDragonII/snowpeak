@@ -151,7 +151,7 @@ def _card_break(ctx, it):
     steps = break_list(int(row.get('BreakMatID') or 0))
     b = int(enh(it).get('Break') or 0)
     if b >= len(steps):
-        return 'tip.already_max_break'
+        return 'tip.girlcard_break_max'
     if not has_all(ctx, steps[b]):
         return 'tip.not_material_for_break'
     take_all(ctx, steps[b])

@@ -133,6 +133,12 @@ try {
                 $out = Invoke-SnowpeakNative { & $py $mallTool --settings $settings --game $Game }
                 Log ("mall pak: " + ($out | Select-Object -Last 2 | Select-Object -First 1))
             }
+            $gacha = Join-Path $Game 'Game\Content\Paks\mods\Patch_Snowpeak_Gacha-Universal_91_P.pak'
+            $gachaTool = Join-Path $PSScriptRoot 'tools\build_gacha_pak.py'
+            if ((Test-Path $gacha) -and (Get-Item $gachaTool).LastWriteTime -gt (Get-Item $gacha).LastWriteTime) {
+                $out = Invoke-SnowpeakNative { & $py $gachaTool --settings $settings --game $Game }
+                Log ("gacha pak: " + ($out | Select-Object -Last 1))
+            }
             # event pak: the chosen event's content all open, on the real clock (tools\build_event_pak.py)
             Status 'Opening the chosen event...'
             $out = Invoke-SnowpeakNative { & $py (Join-Path $PSScriptRoot 'tools\build_event_pak.py') --settings $settings --game $Game }

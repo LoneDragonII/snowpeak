@@ -9,7 +9,7 @@ limited banner. Two official families exist; --mode picks one:
   st           the [ST] kind (characters only): a 5-star by pull 80, 50/50, guaranteed featured after a loss.
 Rates, pity and the ten-pull 4-star guarantee come from the official tables. The echo screen only shows banners listed
 in gacha/gacha_group (client umg_gacha CheckInit); rows with the same name share one tab, so ours go first, together.
-Items that had a limited banner use it (its own art, rates and pity). Characters that never had one get a sub-banner
+Items that had a limited banner (Type 2, 4 or 5) use it (its own art, rates and pity). Characters that never had one get a sub-banner
 copied from an official one, with a one-character featured pool gacha/pool/snowpeak_up_<D>_<P>.txt, and the
 character's own gacha spine art (shown without the banner video: PoolVideo 1).
 Pulls cost the official tickets; tickets are bought with Gold (item/exchange), Gold with Premium (1:1).
@@ -127,7 +127,7 @@ def main():
         limited = {}
         for bid, r in sorted(rows.items(), key=lambda x: int(x[0])):
             pools = pools_of(r)
-            if cell(r, 'Type').strip() != '2' or cell(r, 'ProtectTag').strip() != tag or len(pools) != 2:
+            if cell(r, 'Type').strip() not in ('2', '4', '5') or cell(r, 'ProtectTag').strip() != tag or len(pools) != 2:
                 continue
             for e in pool_rows(pools[1]):
                 if e['up'] and e['rarity'] == B['top'] and e['gdpl'][0] == B['genre']:

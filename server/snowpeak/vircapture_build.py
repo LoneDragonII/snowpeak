@@ -109,7 +109,7 @@ def upgrade_build(ctx, a):
     if not b or lvl >= len(costs):
         return {'nId': bid, 'sErr': 'tip.BadParam'}
     if not _pay(ctx, b['MapID'], int(costs[lvl])):
-        return {'nId': bid, 'sErr': 'tip.NotEnoughMoney'}
+        return {'nId': bid, 'sErr': 'tip.NewstarBuildNomoney'}
     _set(ctx, _bdata(bid, 1), lvl + 1, B_GID)
     if lvl == 0:
         for i in range(3):
@@ -127,7 +127,7 @@ def upgrade_attr(ctx, a):
     if not b or not attr or lvl <= 0 or lvl >= len(attr):
         return {'nId': bid, 'nAttrIndx': idx, 'sErr': 'tip.BadParam'}
     if not _pay(ctx, b['MapID'], int(attr[lvl][1])):
-        return {'nId': bid, 'nAttrIndx': idx, 'sErr': 'tip.NotEnoughMoney'}
+        return {'nId': bid, 'nAttrIndx': idx, 'sErr': 'tip.NewstarBuildNomoney'}
     _set(ctx, _bdata(bid, 5 + idx), lvl + 1, B_GID)
     return {'nId': bid, 'nAttrIndx': idx, 'nLevel': lvl + 1}
 
@@ -166,7 +166,7 @@ def recruit(ctx, a):
     if row.get('Finishtaskid') and not _get(ctx, int(row['Finishtaskid']), TASK_GID) & 1:
         return {'nStaffId': sid, 'sErr': 'error.condition_limit'}
     if not _pay(ctx, int(row.get('Mapid') or 326), int(row.get('Money') or 0)):
-        return {'nStaffId': sid, 'sErr': 'tip.NotEnoughMoney'}
+        return {'nStaffId': sid, 'sErr': 'tip.NewstarBuildNomoney'}
     hire(ctx, sid)
     return {'nStaffId': sid}
 
@@ -178,7 +178,7 @@ def staff_upgrade(ctx, a):
     if not st or lvl <= 0 or lvl >= int(st.get('MaxLevel') or 1) or lvl > len(st.get('Consume') or []):
         return {'nStaffId': sid, 'sErr': 'tip.BadParam'}
     if not _pay(ctx, map_id, int(st['Consume'][lvl - 1])):
-        return {'nStaffId': sid, 'sErr': 'tip.NotEnoughMoney'}
+        return {'nStaffId': sid, 'sErr': 'tip.NewstarBuildNomoney'}
     _set(ctx, _sdata(sid, 1), lvl + 1, STAFF_GID)
     return {'nStaffId': sid, 'nLevel': lvl + 1}
 

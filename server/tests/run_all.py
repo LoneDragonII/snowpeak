@@ -9,7 +9,7 @@ import os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 WITH_ACCOUNT = ['test_features', 'test_growth', 'test_quests', 'test_events', 'test_stages', 'test_shops', 'test_money',
                 'test_items', 'test_lobby', 'test_equipment', 'test_activities', 'test_battlepass', 'test_gacha',
-                'test_profiles', 'test_bosspvp', 'test_playerreturn', 'test_dlcrogue', 'test_element']
+                'test_profiles', 'test_bosspvp', 'test_playerreturn', 'test_dlcrogue', 'test_element', 'test_house']
 
 def run(name, args):
     t = time.time()

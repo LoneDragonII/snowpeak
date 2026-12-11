@@ -109,15 +109,18 @@ def get_goods_list(ctx, a):
 
 @rpc('ShopLogic_UpdateShop')
 def update_shop(ctx, a):
+    """A paid refresh of a shop's goods. The client only routes the reply as ShopLogic_GetGoodsList (it closes the
+    connection spinner there); a refused refresh sends the unchanged list."""
+    ctx.reply_api = 'ShopLogic_GetGoodsList'
     sid = int(a.get('nShopId') or 0)
     tab = _tab(sid) or {}
     data = _shop_data(ctx, sid)
     fees = tab.get('RefreshFee') or []
     n = int(data.get('refreshnum', 0))
     if tab.get('RefreshLimits') and n >= int(tab['RefreshLimits']):
-        return {'sErr': 'tip.refresh_run_out'}
+        return {'shopId': sid, 'goodsList': data['tbgoods']}
     if n < len(fees) and tab.get('MoneyType') and not _pay(ctx, [int(tab['MoneyType']), fees[n]], fees[n]):
-        return {'sErr': 'tip.gold_not_enough'}
+        return {'shopId': sid, 'goodsList': data['tbgoods']}
     data = _shop_data(ctx, sid, refresh=True)
     return {'shopId': sid, 'goodsList': data['tbgoods']}
 

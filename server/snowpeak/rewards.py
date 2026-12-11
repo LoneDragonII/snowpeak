@@ -124,9 +124,24 @@ def _grant(ctx, g, count):
             it = acc.add_item(*g, count=count)
         ctx.sync.item(it)
         return True
+    if g[0] == 1:
+        from . import gacha
+        for _ in range(count):
+            gacha.give_character(ctx, g)
+        return True
+    if g[0] == 18:
+        from . import vircapture
+        made = [vircapture.new_creature(ctx, g) for _ in range(count)]
+        if all(made):
+            return True
+        count -= sum(1 for m in made if m)
     for _ in range(count):
         enh = {'Level': 1} if g[0] in (1, 2, 3) else None
-        ctx.sync.item(acc.add_item(*g, count=1, enhance=enh))
+        it = acc.add_item(*g, count=1, enhance=enh)
+        if g[0] == 3:
+            from . import growth_support
+            growth_support.fill_affixes(ctx, it)
+        ctx.sync.item(it)
     if g[0] == 7:
         grant_skin_extras(ctx, g)
     return True
@@ -152,6 +167,12 @@ def _take(ctx, g, count):
             if have < count:
                 return False
             acc.set_attr(CURRENCY_GROUP, sid, have - count); ctx.sync.attr(CURRENCY_GROUP, sid, have - count)
+            return True
+        sid = int(o.get('Param1') or 0) * 2 + 1 if lt == 'cashbox' else 0
+        need = count * int(o.get('Param2') or 1) if sid > 1 else 0
+        if sid > 1 and acc.get_attr(CURRENCY_GROUP, sid) >= need:
+            have = acc.get_attr(CURRENCY_GROUP, sid)
+            acc.set_attr(CURRENCY_GROUP, sid, have - need); ctx.sync.attr(CURRENCY_GROUP, sid, have - need)
             return True
     it = acc.find_stack(*g)
     if not it or int(it.get('Count', 0)) < count:

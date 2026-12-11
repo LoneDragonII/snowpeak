@@ -47,7 +47,7 @@ def award(ctx, a):
         return {'sErr': 'tip.not_open'}
     v = ctx.account.get_attr(G_MISSION, m['ID'])
     if v & 1:
-        return {'sErr': 'tip.already_get', 'nId': m['ID']}
+        return {'sErr': 'tip.star_award_geted', 'nId': m['ID']}
     need = max(1, int(m.get('CheckValue') or 1))
     _put(ctx, G_MISSION, m['ID'], (max(need, v >> 1) << 1) | 1)
     if ctx.account.get_attr(G_ZONE, S_TRACK) == m['ID']:

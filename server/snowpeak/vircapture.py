@@ -345,7 +345,7 @@ def change_formation(ctx, a):
     if nid and nid not in team and ctx.account.item(nid):
         lv = _levels().get(max(1, _get(ctx, S_LEVEL)), {})
         if len(team) >= int(lv.get('Num') or 1) or sum(_cost(ctx, i) for i in team) + _cost(ctx, nid) > int(lv.get('MaxCost') or 999):
-            return {'sErr': 'ui.TxtVircaptureCostLimit'}
+            return {'sErr': 'vircapture.vircapture_base02'}
         team.append(nid); added = True
     s = json.dumps(team)
     ctx.account.set_str_attr(STR_GID, 1, s); ctx.sync.str_attr(STR_GID, 1, s); ctx.dirty = True
@@ -369,7 +369,7 @@ def upgrade_skill(ctx, a):
     pos = next((i for i in (6, 8, 10) if i + 1 < len(aff) and aff[i] == sid and sid), None)
     skill = next((r for r in gamedata.table('dlc/vircapture/skilllist') if r.get('Id') == sid), None)
     if pos is None or not skill or aff[pos + 1] >= int(skill.get('MaxLevel') or 1):
-        return {'sErr': 'tip.weapon_level_max'}
+        return {'sErr': 'tip.weapon_max_level'}
     cost = next((r for r in gamedata.table('dlc/vircapture/skillcost') if r.get('Id') == int(skill.get('CostId') or 1)), {}).get(f'Level{aff[pos + 1]}') or []
     for x in cost:
         st = ctx.account.find_stack(*x[:4])

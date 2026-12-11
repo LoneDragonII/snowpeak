@@ -8,6 +8,7 @@ Call names and argument shapes come from the 3.6 client Lua scripts (research/ga
 Semantics cross-checked against MikuSB (MIT, https://github.com/MikuLeaks/MikuSB) where noted.
 """
 HANDLERS = {}
+ERROR_REPLY = {}
 
 def rpc(name):
     def deco(fn):
@@ -122,18 +123,20 @@ def daily_enter(ctx, a):
     mult = max(1, int(a.get('nMultiple') or 1))
     cost = (lv.get('ConsumeVigor') or [0, 0])[-1] * mult
     if rewards.vigor(ctx) < cost:
-        return {'sErr': 'tip.vigor_not_enough'}
+        return {'sErr': 'error.vigor_not_enough'}
     seed = _new_seed()
     ctx.session['level'] = {'kind': 'daily', 'id': lv['ID'], 'seed': seed, 'mult': mult, 'team': a.get('nTeamID')}
     return {'nSeed': seed}
 
-def _daily_rewards(ctx, lv, mult):
+def _daily_rewards(ctx, lv, mult, team=None):
     rng = _random.Random()
     runs = []
     for _ in range(mult):
         runs.append(rewards.roll_and_grant(ctx, lv.get('BaseDropID'), 2, rng)
                     + rewards.roll_and_grant(ctx, lv.get('RandomDropID'), 3, rng))
     rewards.spend_vigor(ctx, (lv.get('ConsumeVigor') or [0, 0])[-1] * mult)
+    from . import house_life
+    house_life.fight_love(ctx, team, (lv.get('ConsumeVigor') or [0, 0])[-1] * mult)
     from . import supportpity
     supportpity.on_runs(ctx, lv['ID'], mult)
     if lv.get('PlayerExp'):
@@ -159,7 +162,7 @@ def level_settlement(ctx, a):
         lv = gamedata.by_id('daily/level').get(int(prm.get('nID', 0)))
         if not lv or not pending or pending.get('id') != lv['ID']:
             return {'sCmd': cmd, 'tbParam': []}
-        return {'sCmd': cmd, 'tbParam': _daily_rewards(ctx, lv, pending.get('mult', 1))}
+        return {'sCmd': cmd, 'tbParam': _daily_rewards(ctx, lv, pending.get('mult', 1), pending.get('team'))}
     sub = HANDLERS.get(cmd)
     if sub:
         ctx.session['level'] = pending
@@ -173,7 +176,7 @@ def daily_sweep(ctx, a):
     if not lv or rewards.vigor(ctx) < (lv.get('ConsumeVigor') or [0, 0])[-1] * mult:
         return {'nTeamID': a.get('nTeamID'), 'tbAward': []}
     # one award list per sweep run, like the official reply
-    return {'nTeamID': a.get('nTeamID'), 'tbAward': _daily_rewards(ctx, lv, mult)}
+    return {'nTeamID': a.get('nTeamID'), 'tbAward': _daily_rewards(ctx, lv, mult, a.get('nTeamID'))}
 
 @rpc('Daily_LevelFail')
 def daily_fail(ctx, a):
@@ -197,7 +200,7 @@ def chapter_enter(ctx, a):
     mult = max(1, int(a.get('nMultiple') or 1))
     cost = sum((lv.get('ConsumeVigor') or [0, 0])[:2]) * mult
     if not a.get('bFree') and rewards.vigor(ctx) < cost:
-        return {'sErr': 'tip.vigor_not_enough'}
+        return {'sErr': 'error.vigor_not_enough'}
     seed = _new_seed()
     ctx.session['level'] = {'kind': 'chapter', 'id': lv['ID'], 'seed': seed, 'mult': mult,
                             'free': bool(a.get('bFree')), 'team': a.get('nTeamID')}
@@ -226,6 +229,8 @@ def chapter_settle(ctx, prm, pending, level=None):
         out[2] += rewards.roll_and_grant(ctx, lv.get('RandomDropID'), 3, rng)
     if not pending.get('free'):
         rewards.spend_vigor(ctx, sum((lv.get('ConsumeVigor') or [0, 0])[:2]) * mult)
+        from . import house_life
+        house_life.fight_love(ctx, pending.get('team'), sum((lv.get('ConsumeVigor') or [0, 0])[:2]) * mult)
     passes = acc.get_attr(GID_PASS, lid) + 1
     acc.set_attr(GID_PASS, lid, passes); ctx.sync.attr(GID_PASS, lid, passes)
     stars = int(prm.get('nStar') or 0) & 0xff          # bitmask of star tasks achieved this run

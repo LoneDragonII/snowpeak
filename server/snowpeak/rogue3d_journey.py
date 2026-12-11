@@ -65,7 +65,7 @@ def visit(ctx, a):
     if not n:
         return {'sErr': 'tip.BadParam'}
     if _nib(ctx, NODE, nid) >= VISITED:
-        return {'sErr': 'tip.Node_Finished'}
+        return {'sErr': 'tip.star_award_geted'}
     if n.get('EventType') != 1 and not any(_nib(ctx, LINE, int(l)) for l in n.get('Line') or []):
         return {'sErr': 'rogue3.massage_journeyRoadLock'}
     if any(_get(ctx, ITEM + int(i)) < 1 for i in n.get('UnlockCondition') or []):
@@ -98,7 +98,7 @@ def unlock_line(ctx, a):
         return {'sErr': 'rogue3.massage_journeyRoadLock'}
     cost = [c for c in ln.get('UnlockCondition') or [] if isinstance(c, list) and len(c) > 1]
     if any(_cash(ctx, c[0]) < int(c[1]) for c in cost):
-        return {'sErr': 'rogue3.massage_keyNotEnough'}
+        return {'sErr': 'rogue3.massage_KeyExchangeNotEnough'}
     for c in cost:
         _add_cash(ctx, c[0], -int(c[1]))
     _set_nib(ctx, LINE, lid, 1)
@@ -114,7 +114,7 @@ def convert_key(ctx, a):
     for s in src:
         need[s] = need.get(s, 0) + 1
     if any(_cash(ctx, s) < k for s, k in need.items()):
-        return {'sErr': 'rogue3.massage_keyNotEnough'}
+        return {'sErr': 'rogue3.massage_KeyExchangeNotEnough'}
     for s, k in need.items():
         _add_cash(ctx, s, -k)
     _add_cash(ctx, dst, 1)
@@ -125,7 +125,7 @@ def exchange_key(ctx, a):
     a = a or {}
     dst = int(a.get('nTargetCashID') or 0)
     if not KEY_FIRST <= dst <= KEY_LAST or _cash(ctx, MASTER) < 1:
-        return {'sErr': 'rogue3.massage_keyNotEnough'}
+        return {'sErr': 'rogue3.massage_KeyExchangeNotEnough'}
     _add_cash(ctx, MASTER, -1)
     _add_cash(ctx, dst, 1)
     return {'nNodeID': a.get('nNodeID'), 'nTargetCashID': dst, 'nNum': 1}

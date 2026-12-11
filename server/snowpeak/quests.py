@@ -188,6 +188,8 @@ def _auto_complete(ctx, new_day=False):
     from . import dlcrogue, playerreturn
     counted = (seasonboss.task_ids() | puzzle.task_ids() | worldboss.quest_ids() | bosspvp.quest_ids()
                | dlcrogue.quest_ids() | playerreturn.counted_ids())
+    from . import house_games
+    counted |= house_games.quest_ids()
     for g, i, r, refresh in sorted(active(), key=lambda x: (x[0] != G_QUEST, x[1])):
         if r.get('Type') in TRACKED or (g == G_ACH and r.get('Group') not in (1, 2)) or (g == G_QUEST and i in counted):
             continue

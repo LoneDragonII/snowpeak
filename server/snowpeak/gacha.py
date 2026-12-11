@@ -17,7 +17,8 @@ such a banner before something is chosen. Gacha_GetOpenTime answers without time
 PoolTime); Gacha_TogglePickUp echoes the banner.
 The client never lets a made choice change (umg_gacha BtnChoose); for Snowpeak's banners (id >= OWN_BANNERS) the server
 clears it at every login and after the featured item drops, so the player can choose again.
-A duplicate character becomes its card's SameConvert items; a new one comes with its default weapon and outfit.
+A duplicate character becomes its card's SameConvert items, a weapon or box brings its gacha/weapon_extra or
+box_extra tokens; a new one comes with its default weapon and outfit.
 Reply (captured official): {"tbAwards": [[g,d,p,l]...], "tbNew": [award index (1-based) of new characters],
 "tbTrigger": [bool], "nId", "nBoxCount"}.
 History: Player.GachaRecords {banner: [{nTime, nId, nOrder, tbGDPL}]} (last 200 per banner), served for ReqRecord
@@ -250,6 +251,18 @@ def give_character(ctx, g):
     ctx.sync.item(c)
     return True
 
+def extra_tokens(g):
+    """Tokens a pulled weapon (gacha/weapon_extra by its Color) or box (gacha/box_extra by GDPL) brings with it."""
+    g = tuple(int(x) for x in g[:4])
+    if g[0] == 2:
+        color = int((gamedata.by_id_gdpl('item/templates/weapon').get(g) or {}).get('Color') or 0)
+        rows = [r for r in gamedata.table('gacha/weapon_extra') if int(r.get('Color') or 0) == color]
+    elif g[0] == 4:
+        rows = [r for r in gamedata.table('gacha/box_extra') if tuple(r.get('GDPL') or ()) == g]
+    else:
+        return []
+    return [x for r in rows for x in (r.get('Extra') or []) if len(x) >= 5]
+
 def _cost_option(ctx, b, n):
     """The ticket the client would use: the last listed option the player can afford (Gacha.lua CheckCost)."""
     opts = (b.get('CastOne') if n == 1 else b.get('CastTen')) or []
@@ -296,6 +309,8 @@ def launch(ctx, a):
                 new.append(len(awards))
         else:
             rewards.grant(ctx, g, 1)
+            for x in extra_tokens(g):
+                rewards.grant(ctx, x[:4], int(x[4]))
     record(ctx.account, bid, awards)
     _set(ctx, base + 1, state['item']); _set(ctx, base + 2, state['ten']); _set(ctx, base + 3, state['type'])
     _set(ctx, base + 7, _get(ctx, base + 7) + n)

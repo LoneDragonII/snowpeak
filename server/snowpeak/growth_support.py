@@ -1,5 +1,8 @@
 """Logistics (support cards) growth and equipping. Client: Item/Logistics.lua; equip slots after MikuSB
-(MIT, reference/MikuSB, SupporterCard_Equip): team 1 uses slots 1-3, team 2 slots 8-10, team 3 slots 11-13."""
+(MIT, reference/MikuSB, SupporterCard_Equip): team 1 uses slots 1-3, team 2 slots 8-10, team 3 slots 11-13.
+Talents (Enhance.Affixs = [id, level] x 3, then a pending reroll): talents 1 and 2 are rolled from the card's
+AffixPool[1] and [2] when the card is obtained, talent 3 from AffixPool[3] once it reaches level 16 ("+15", client
+Logistics.UnlockThirdAffix); fill_affixes adds whichever is missing (new cards, upgrades, and once at login)."""
 from . import gamedata
 from .handlers import rpc
 from . import growth
@@ -66,6 +69,7 @@ def upgrade(ctx, a):
     for m, n in use:
         growth.consume(ctx, m, n)
     growth.add_exp(ctx, it, 3, int(row.get('Color') or 3), exp, cap)
+    fill_affixes(ctx, it)
     return {}
 
 @rpc('SupporterCard_Break')
@@ -110,6 +114,30 @@ def roll_affix(pool_id, exclude=()):
         return [aid, 1]
     lvl = random.choices(range(1, len(levels) + 1), weights=[max(1, int(l[1]) if len(l) > 1 else 1) for l in levels])[0]
     return [aid, lvl]
+
+UNLOCK_THIRD = 16
+
+def fill_affixes(ctx, it):
+    """Roll the talents a logistics card should have but lacks. True if any was added."""
+    if growth.gdpl(it)[0] != 3:
+        return False
+    pools = _row(it).get('AffixPool') or []
+    af = _affixes(it)
+    level = int(growth.enh(it).get('Level') or 1)
+    added = False
+    for n in range(min(len(pools), AFFIX_MAIN)):
+        if af[2 * n] or (n == AFFIX_MAIN - 1 and level < UNLOCK_THIRD):
+            continue
+        new = roll_affix(int(pools[n]), {af[0], af[2], af[4]} - {0})
+        if new:
+            af[2 * n], af[2 * n + 1] = new
+            added = True
+    if added:
+        _put_affixes(ctx, it, af)
+    return added
+
+def fill_all(ctx):
+    return sum(fill_affixes(ctx, it) for it in list(ctx.account.p['Items']) if growth.gdpl(it)[0] == 3)
 
 def _affixes(it):
     a = list(growth.enh(it).get('Affixs') or [])
@@ -207,15 +235,18 @@ def reset_initial_affix(ctx, a):
     """One of the first two affixes rerolled from its own pool (item/templates/support_card AffixPool[index]) for
     InitialAffixCost; the result waits in affix 5 until chosen. The first reroll fixes which of the two (card slot 1),
     and every normal reroll counts towards the directed-reroll item (attribute 150/1, item/support/fixed Num)."""
+    ctx.reply_api = 'SupporterCard_ResetAffix'
     return _initial(ctx, a, False)
 
 @rpc('SupporterCard_FixedResetInitialAffix')
 def fixed_reset_initial_affix(ctx, a):
     """Directed reroll: the chosen affix (FixedId) at a rolled level, for FixedAffixCost."""
+    ctx.reply_api = 'SupporterCard_ResetAffix'
     return _initial(ctx, a, True)
 
 @rpc('SupporterCard_SelectInitialAffix')
 def select_initial_affix(ctx, a):
+    ctx.reply_api = 'SupporterCard_SelectAffix'
     a = a or {}
     it = _support(ctx, a.get('Id'))
     idx = int(a.get('Index') or 0)

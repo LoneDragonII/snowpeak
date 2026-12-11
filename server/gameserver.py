@@ -23,9 +23,10 @@ usage: python gameserver.py [--host 127.0.0.1] [--port 5200] [--import <blob.bin
 import argparse, asyncio, base64, glob, json, os, struct, time, zlib
 from snowpeak import pb
 from snowpeak import names
+from snowpeak import growth_support
 from snowpeak import battlepass, bosspvp, onlineboss, rewards, config, daily, events, features, gacha, identity, items, mall, profiles, quests, riki, shops, starter
 from snowpeak.account import Account, Sync, new_login
-from snowpeak.handlers import HANDLERS
+from snowpeak.handlers import ERROR_REPLY, HANDLERS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get('SNOWPEAK_DATA', os.path.join(HERE, 'data'))
@@ -51,6 +52,7 @@ class Ctx:
         self.account, self.session = account, session      # session: per-connection state (e.g. pending stage)
         self.sync, self.lineups, self.dirty = Sync(), [], False
         self.reply_api = None                               # NtfScript name if it differs from the call (False = none)
+        self.scripts = []
 
 class Conn:
     """Per-connection state: the logged-in account and session data (e.g. the stage being played)."""
@@ -189,6 +191,9 @@ class Server:
         lctx = Ctx(conn.account, conn.session)                  # quests: day/week resets, login day, untracked done
         quests.on_login(lctx); shops.restock(lctx); features.on_login(lctx)
         gacha.exchange_refresh(lctx)
+        talents = growth_support.fill_all(lctx)
+        if talents:
+            log(f'logistics talents rolled for {talents} card(s) that had none')
         opened = mall.open_auto_boxes(lctx)
         if opened:
             log(f'bundle boxes left in the bag opened (a [0, n] entry = Premium refunded for an outfit bought twice): {opened}')
@@ -247,15 +252,17 @@ class Server:
         if h and conn.account:
             ctx = Ctx(conn.account, conn.session)
             try:
-                result = h(ctx, args)
+                result = h(ctx, {} if args is None else args)
                 if isinstance(args, dict):
                     sub = args.get('tbParam') if isinstance(args.get('tbParam'), dict) else {}
                     riki.on_monsters(conn.account, args.get('tbMonster') or sub.get('tbMonster'))
                 riki.flush(ctx)
             except Exception as e:
                 log(f'CallGS {api} handler error: {e!r}  args={param[:200]}')
-                if config.get('reply_unknown_calls'):
-                    out.append(frame(OP_NTF_SCRIPT, pb.encode({'Api': api, 'Arg': '{}'}, pb.NTF_CALL_SCRIPT)))
+                if config.get('reply_unknown_calls') and ctx.reply_api is not False:
+                    fix = ERROR_REPLY.get(api)
+                    arg = json.dumps(fix(args) if fix else {}, separators=(',', ':'))
+                    out.append(frame(OP_NTF_SCRIPT, pb.encode({'Api': ctx.reply_api or api, 'Arg': arg}, pb.NTF_CALL_SCRIPT)))
                 return out
             if not ctx.sync.empty():
                 out.append(frame(OP_NTF_SYNC, ctx.sync.encode()))
@@ -264,6 +271,8 @@ class Server:
             arg = '' if result is None else (result if isinstance(result, str) else json.dumps(result, separators=(',', ':')))
             if ctx.reply_api is not False:
                 out.append(frame(OP_NTF_SCRIPT, pb.encode({'Api': ctx.reply_api or api, 'Arg': arg}, pb.NTF_CALL_SCRIPT)))
+            for extra_api, extra in ctx.scripts:
+                out.append(frame(OP_NTF_SCRIPT, pb.encode({'Api': extra_api, 'Arg': json.dumps(extra, separators=(',', ':'))}, pb.NTF_CALL_SCRIPT)))
             if ctx.dirty:
                 conn.account.save()
             log(f'CallGS {api} {param[:120]} -> handled' + (' (saved)' if ctx.dirty else ''))

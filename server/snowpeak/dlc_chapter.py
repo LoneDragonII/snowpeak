@@ -29,7 +29,7 @@ def enter(ctx, a):
         return {'sErr': 'tip.not_open'}
     mult = max(1, int(a.get('nMultiple') or 1))
     if not a.get('bFree') and rewards.vigor(ctx) < _cost(lv, mult):
-        return {'sErr': 'tip.vigor_not_enough'}
+        return {'sErr': 'error.vigor_not_enough'}
     seed = random.randint(1, 99999)
     ctx.session['level'] = {'kind': 'dlc', 'id': lv['ID'], 'seed': seed, 'mult': mult, 'free': bool(a.get('bFree')),
                             'team': a.get('nTeamID'), 'chapter': a.get('nChapterID')}
